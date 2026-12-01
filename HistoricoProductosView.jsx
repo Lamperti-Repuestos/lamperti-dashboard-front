@@ -34,6 +34,11 @@ const card = { background: 'var(--card-bg)', border: '1px solid var(--gray-line)
 const th = { textAlign: 'left', padding: '8px 10px', borderBottom: '2px solid var(--gray-line)', whiteSpace: 'nowrap', color: 'var(--charcoal)', fontSize: 13 }
 const td = { padding: '6px 10px', borderBottom: '1px solid var(--gray-line)', fontSize: 14, color: 'var(--charcoal)', verticalAlign: 'top' }
 
+function claseTipo(tipoFc) {
+  const t = String(tipoFc || '').toUpperCase()
+  return t.startsWith('NC') ? 'nc' : t.startsWith('ND') ? 'nd' : 'fc'
+}
+
 function letra(tipoFc) {
   const t = String(tipoFc || '').toUpperCase()
   return t.startsWith('NC') ? `NC ${t.slice(-1)}` : t.startsWith('ND') ? `ND ${t.slice(-1)}` : `FC ${t.slice(-1)}`
@@ -246,15 +251,17 @@ export default function HistoricoProductosView({ onUnauthorized }) {
 
       {resultado && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ ...card, display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', color: 'var(--charcoal)' }} role="status" aria-live="polite">
-            <div><strong>{t.lineas}</strong> {t.lineas === 1 ? 'línea' : 'líneas'}</div>
-            <div>Unidades: <strong>{t.unidades}</strong></div>
-            <div>Total s/IVA: <strong>{pesos(t.total_sin_iva)}</strong></div>
-            <div>Total c/IVA: <strong>{pesos(t.total_con_iva)}</strong></div>
-            <div style={{ color: 'var(--gray-muted)', fontSize: 13 }}>{resultado.desde < '2010' ? 'desde el principio' : `desde el ${soloFecha(resultado.desde)}`} hasta el {soloFecha(resultado.hasta)}</div>
-            <button type="button" className="sort-btn" style={{ marginLeft: 'auto' }} onClick={bajarExcel} disabled={exportando || t.lineas === 0}>
-              {exportando ? 'Preparando…' : '⬇ Bajar a Excel'}
-            </button>
+          <div className="hist-kpis" role="status" aria-live="polite">
+            <div className="hist-kpi"><small>Líneas</small><strong>{t.lineas.toLocaleString('es-AR')}</strong></div>
+            <div className="hist-kpi amarillo"><small>Unidades</small><strong>{t.unidades.toLocaleString('es-AR')}</strong></div>
+            <div className="hist-kpi celeste"><small>Total s/IVA</small><strong>{pesos(t.total_sin_iva)}</strong></div>
+            <div className="hist-kpi verde"><small>Total c/IVA</small><strong>{pesos(t.total_con_iva)}</strong></div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, justifyContent: 'center', color: 'var(--gray-muted)', fontSize: 12 }}>
+              <span>{resultado.desde < '2010' ? 'Desde el principio' : `Desde el ${soloFecha(resultado.desde)}`} hasta el {soloFecha(resultado.hasta)}</span>
+              <button type="button" className="sort-btn" onClick={bajarExcel} disabled={exportando || t.lineas === 0}>
+                {exportando ? 'Preparando…' : '⬇ Bajar a Excel'}
+              </button>
+            </div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 4 }}>
             Las notas de crédito salen con cantidad negativa y restan del total.
@@ -275,42 +282,41 @@ export default function HistoricoProductosView({ onUnauthorized }) {
             </div>
           )}
 
-          <div style={{ ...card, marginTop: 10, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+          <div className="hist-tabla-wrap">
+            <table className="hist-tabla">
               <thead>
                 <tr>
                   {COLUMNAS.map((c) => (
-                    <th key={c.id} style={{ ...th, textAlign: c.num ? 'right' : 'left' }} aria-sort={orden === c.id ? (desc ? 'descending' : 'ascending') : 'none'}>
+                    <th key={c.id} className={`${c.num ? 'num' : ''} ${orden === c.id ? 'activa' : ''} ${c.sinOrden ? 'sinprecio' : ''}`} aria-sort={orden === c.id ? (desc ? 'descending' : 'ascending') : 'none'}>
                       {c.sinOrden ? c.label : (
-                        <button type="button" onClick={() => ordenarPor(c)}
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', font: 'inherit', fontWeight: 700, color: orden === c.id ? 'var(--navy)' : 'var(--charcoal)', padding: 0 }}>
-                          {c.label}{orden === c.id ? (desc ? ' ▼' : ' ▲') : ''}
+                        <button type="button" onClick={() => ordenarPor(c)} title="Ordenar por esta columna">
+                          {c.label}{orden === c.id ? (desc ? ' ▼' : ' ▲') : ' ↕'}
                         </button>
                       )}
                     </th>
                   ))}
-                  <th style={th}>Factura</th>
+                  <th>Factura</th>
                 </tr>
               </thead>
               <tbody>
                 {lineas.length === 0 && !cargando && (
-                  <tr><td colSpan={COLUMNAS.length + 1} style={{ ...td, color: 'var(--gray-muted)' }}>No encontré productos con esos filtros en ese rango de fechas.</td></tr>
+                  <tr><td colSpan={COLUMNAS.length + 1} style={{ color: 'var(--gray-muted)' }}>No encontré productos con esos filtros en ese rango de fechas.</td></tr>
                 )}
                 {lineas.map((l) => (
-                  <tr key={l.id} style={l.es_nota_credito ? { color: 'var(--alerta)' } : undefined}>
-                    <td style={{ ...td, whiteSpace: 'nowrap' }}>{fechaCorta(l.fecha)}</td>
-                    <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                      <span style={l.es_nota_credito ? { color: 'var(--alerta)', fontWeight: 700 } : { color: 'var(--gray-muted)' }}>{letra(l.tipo_fc)}</span> {l.numero_factura || ''}
+                  <tr key={l.id} className={l.es_nota_credito ? 'nc' : ''}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fechaCorta(l.fecha)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <span className={`hist-chip ${claseTipo(l.tipo_fc)}`}>{letra(l.tipo_fc)}</span> {l.numero_factura || ''}
                       {l.comprador ? <div style={{ fontSize: 11, color: 'var(--gray-muted)', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.comprador}</div> : null}
                     </td>
-                    <td style={{ ...td, fontFamily: 'IBM Plex Mono, monospace', fontSize: 13 }}>{l.sku || '—'}</td>
-                    <td style={{ ...td, textAlign: 'right', fontFamily: 'IBM Plex Mono, monospace' }}>{l.cantidad}</td>
-                    <td style={td}>{l.descripcion || 'Sin descripción'}</td>
-                    <td style={{ ...td, textAlign: 'right', fontFamily: 'IBM Plex Mono, monospace' }} title={l.iva != null ? `IVA ${l.iva}%${l.iva_supuesto ? ' (supuesto)' : ''}` : undefined}>
+                    <td>{l.sku ? <span className="hist-chip sku">{l.sku}</span> : <span className="hist-chip nada">sin SKU</span>}</td>
+                    <td className="num"><span className={`hist-chip cant ${l.cantidad < 0 ? 'neg' : ''}`}>{l.cantidad}</span></td>
+                    <td>{l.descripcion || 'Sin descripción'}</td>
+                    <td className="num sin-iva" title={l.iva != null ? `IVA ${l.iva}%${l.iva_supuesto ? ' (supuesto)' : ''}` : undefined}>
                       {pesos2(l.precio_sin_iva)}{l.iva_supuesto && l.precio_sin_iva != null ? '*' : ''}
                     </td>
-                    <td style={{ ...td, textAlign: 'right', fontFamily: 'IBM Plex Mono, monospace' }}>{pesos2(l.precio_con_iva)}</td>
-                    <td style={td}>
+                    <td className="num con-iva">{pesos2(l.precio_con_iva)}</td>
+                    <td>
                       {l.pdf_ruta ? <button type="button" className="sort-btn" onClick={() => abrirPdf(l)}>Ver</button> : <span style={{ color: 'var(--gray-muted)' }}>—</span>}
                     </td>
                   </tr>

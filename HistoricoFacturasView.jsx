@@ -76,35 +76,37 @@ function FilaFactura({ f, onUnauthorized }) {
   }
 
   return (
-    <div style={card}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}>
+    <div className={`hist-tarjeta ${f.es_nota_credito ? 'nc' : f.origen === 'ml' ? '' : 'fuera'}`}>
+      <div className="hist-tarjeta-cab">
         <div style={{ color: 'var(--charcoal)' }}>
           <strong>{f.comprador || 'Sin nombre'}</strong>
           {f.nro_doc ? <span style={{ color: 'var(--gray-muted)', fontSize: 13 }}> · {f.tipo_doc || 'Doc'} {f.nro_doc}</span> : null}
         </div>
-        <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontWeight: 700, color: f.es_nota_credito ? 'var(--alerta)' : 'var(--charcoal)' }}>
-          {f.es_nota_credito ? '−' : ''}{pesos(f.total)}
-        </div>
+        <div className="hist-tarjeta-total">{f.es_nota_credito ? '−' : ''}{pesos(f.total)}</div>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--gray-muted)', marginTop: 2 }}>
-        {fechaCorta(f.fecha)} · <span style={f.es_nota_credito ? { color: 'var(--alerta)', fontWeight: 700 } : undefined}>{letra(f.tipo_fc)}</span> {f.numero_factura || ''}
-        {f.origen === 'ml' ? ` · venta ML ${f.numero_orden_ml || ''}` : ' · fuera de ML'}
-        {f.adjunta_ml ? ' · ✔ cargada en ML' : ''}
-        {f.condicion_venta ? ` · ${f.condicion_venta}` : ''}
+      <div className="hist-tarjeta-cuerpo">
+      <div style={{ fontSize: 13, color: 'var(--gray-muted)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span className={`hist-chip ${f.es_nota_credito ? 'nc' : String(f.tipo_fc || '').toUpperCase().startsWith('ND') ? 'nd' : 'fc'}`}>{letra(f.tipo_fc)}</span>
+        <strong style={{ color: 'var(--charcoal)' }}>{f.numero_factura || ''}</strong>
+        <span>{fechaCorta(f.fecha)}</span>
+        {f.origen === 'ml' ? <span className="hist-chip ml">ML {f.numero_orden_ml || ''}</span> : <span className="hist-chip fuera">fuera de ML</span>}
+        {f.adjunta_ml ? <span className="hist-chip ok">✔ cargada en ML</span> : null}
+        {f.condicion_venta ? <span>{f.condicion_venta}</span> : null}
       </div>
-      {f.observaciones ? <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 2 }}>Obs.: {f.observaciones}</div> : null}
+      {f.observaciones ? <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 4 }}>Obs.: {f.observaciones}</div> : null}
 
-      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
         {f.productos.length > 0 ? f.productos.map((p, i) => (
-          <div key={i} style={{ fontSize: 14, color: 'var(--charcoal)', padding: '2px 6px', borderRadius: 6, background: p.coincide ? 'var(--bg-activo)' : 'transparent', fontWeight: p.coincide ? 700 : 400 }}>
-            {p.cantidad} × {p.descripcion || 'Sin descripción'}
-            {p.codigo ? <span style={{ color: 'var(--gray-muted)', fontWeight: 400 }}> · cód. {p.codigo}</span> : null}
+          <div key={i} className={`hist-linea ${p.coincide ? 'coincide' : ''}`}>
+            <span className="hist-chip cant">{p.cantidad}</span>
+            <span>{p.descripcion || 'Sin descripción'}</span>
+            {p.codigo ? <span className="hist-chip sku">{p.codigo}</span> : null}
           </div>
         )) : (
           <div style={{ fontSize: 13, color: 'var(--gray-muted)' }}>Todavía no tengo los productos de esta factura.</div>
         )}
         {f.skus_ml.length > 0 && (
-          <div style={{ fontSize: 12, color: 'var(--gray-muted)', padding: '0 6px' }}>SKU en ML: {f.skus_ml.join(', ')}</div>
+          <div style={{ fontSize: 12, color: 'var(--gray-muted)', padding: '2px 6px' }}>SKU en ML: {f.skus_ml.map((k) => <span key={k} className="hist-chip sku" style={{ marginRight: 4 }}>{k}</span>)}</div>
         )}
       </div>
 
@@ -114,6 +116,7 @@ function FilaFactura({ f, onUnauthorized }) {
           <button type="button" className="sort-btn" onClick={abrirPdf} disabled={abriendo}>{abriendo ? 'Abriendo…' : 'Ver factura'}</button>
         )}
         {errorPdf && <span role="alert" style={{ fontSize: 12, color: 'var(--alerta)' }}>{errorPdf}</span>}
+      </div>
       </div>
       {pdfUrl && (
         <div className="modal-overlay" onClick={cerrarPdf}>
@@ -258,11 +261,11 @@ export default function HistoricoFacturasView({ onUnauthorized }) {
 
       {resultado && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ ...card, display: 'flex', gap: 18, flexWrap: 'wrap', color: 'var(--charcoal)' }} role="status" aria-live="polite">
-            <div><strong>{t.facturas}</strong> {t.facturas === 1 ? 'comprobante' : 'comprobantes'}</div>
-            <div>Facturado: <strong>{pesos(t.total_facturado)}</strong></div>
-            {t.unidades_del_producto != null && <div>Unidades del producto: <strong>{t.unidades_del_producto}</strong></div>}
-            <div style={{ color: 'var(--gray-muted)', fontSize: 13 }}>{resultado.desde < '2010' ? 'desde el principio' : `desde el ${fechaCorta(`${resultado.desde}T12:00:00`)}`} hasta el {fechaCorta(`${resultado.hasta}T12:00:00`)}</div>
+          <div className="hist-kpis" role="status" aria-live="polite">
+            <div className="hist-kpi"><small>{t.facturas === 1 ? 'Comprobante' : 'Comprobantes'}</small><strong>{t.facturas.toLocaleString('es-AR')}</strong></div>
+            <div className="hist-kpi verde"><small>Facturado</small><strong>{pesos(t.total_facturado)}</strong></div>
+            {t.unidades_del_producto != null && <div className="hist-kpi amarillo"><small>Unidades del producto</small><strong>{t.unidades_del_producto}</strong></div>}
+            <div style={{ display: 'flex', alignItems: 'center', color: 'var(--gray-muted)', fontSize: 12 }}>{resultado.desde < '2010' ? 'Desde el principio' : `Desde el ${fechaCorta(`${resultado.desde}T12:00:00`)}`} hasta el {fechaCorta(`${resultado.hasta}T12:00:00`)}</div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 4 }}>Las notas de crédito restan del total.</div>
 
