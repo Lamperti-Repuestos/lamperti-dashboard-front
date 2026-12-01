@@ -1771,3 +1771,14 @@ button {
 :root[data-theme="dark"] .hist-tarjeta.nc .hist-tarjeta-total { color: #FF9A8B; }
 :root[data-theme="dark"] .hist-tabla tbody tr.nc td { color: #FFC9C0; }
 :root[data-theme="dark"] .hist-chip.ok { color: #7BD389; }
+
+/* ---- Devoluciones a proveedores (usa la grilla compartida de arriba) ---- */
+.hist-kpi-sub { display: block; font-size: 11px; color: var(--gray-muted); }
+.hist-subtitulo { margin: 14px 0 0; font-size: 14px; color: var(--charcoal); border-left: 4px solid var(--yellow); padding-left: 8px; }
+.dev-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.dev-sugerencias { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; background: var(--card-bg); border: 1px solid var(--gray-line); border-radius: var(--radius); box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-top: 2px; overflow: hidden; }
+.dev-sugerencias button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; background: transparent; border: none; border-bottom: 1px solid var(--gray-line); color: var(--charcoal); cursor: pointer; font-size: 14px; }
+.dev-sugerencias button:hover { background: var(--bg-aviso); }
+.dev-tabla thead th { font-size: 11px; padding: 9px 6px; }
+.dev-tabla tbody td { padding: 6px; font-size: 13px; word-break: break-word; }
+.dev-tabla tbody td .scan-btn, .dev-tabla tbody td .sort-btn, .dev-tabla tbody td .revert-btn { padding: 4px 8px; font-size: 12px; }
