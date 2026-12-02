@@ -20,6 +20,7 @@ import TutorialView from './TutorialView.jsx'
 import LogisticaView from './LogisticaView.jsx'
 import NotasView from './NotasView.jsx'
 import DevolucionesProveedoresView from './DevolucionesProveedoresView.jsx'
+import ExperienciaView from './ExperienciaView.jsx'
 import SubagenteView from './SubagenteView.jsx'
 import PedidorView from './PedidorView.jsx'
 import FacturasEstadoView from './FacturasEstadoView.jsx'
@@ -32,7 +33,7 @@ import GagSancor, { gagSancorVigente } from './GagSancor.jsx'
 import { getAuthHeader, clearAuthHeader, apiFetch } from './api.js'
 import logo70 from './logo-70.webp'
 
-const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'historicofacturas', 'historicoproductos']
+const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'historicofacturas', 'historicoproductos', 'experiencia']
 
 const GRUPOS = [
   {
@@ -69,7 +70,10 @@ const GRUPOS = [
   {
     id: 'postventa',
     nombre: 'Postventa',
-    vistas: [{ id: 'postventa', label: 'Postventa' }],
+    vistas: [
+      { id: 'postventa', label: 'Postventa' },
+      { id: 'experiencia', label: 'Problemas de experiencia' },
+    ],
   },
   {
     id: 'datos',
@@ -295,6 +299,7 @@ export default function App() {
         {view === 'logistica' && <LogisticaView onUnauthorized={handleUnauthorized} />}
         {view === 'notas' && <NotasView onUnauthorized={handleUnauthorized} />}
         {view === 'devoluciones' && <DevolucionesProveedoresView onUnauthorized={handleUnauthorized} />}
+        {view === 'experiencia' && <ExperienciaView onUnauthorized={handleUnauthorized} />}
         {view === 'pedidor' && <PedidorView onUnauthorized={handleUnauthorized} />}
         {view === 'facturasestado' && <FacturasEstadoView onUnauthorized={handleUnauthorized} />}
         {view === 'controlremitos' && <ControlRemitosView onUnauthorized={handleUnauthorized} />}
