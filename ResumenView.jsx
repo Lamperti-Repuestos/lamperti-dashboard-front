@@ -24,6 +24,7 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [ventas, setVentas] = useState(null)
+  const [experiencia, setExperiencia] = useState(null)
   const [editandoObjetivo, setEditandoObjetivo] = useState(false)
   const [nuevaMeta, setNuevaMeta] = useState('')
   const [nuevoTicket, setNuevoTicket] = useState('')
@@ -51,6 +52,17 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
       .then((res) => res.json())
       .then(setVentas)
       .catch(() => {})
+
+    // Problemas de experiencia de ML: se refresca solo cada 2 minutos mientras el Resumen está abierto.
+    const traerExperiencia = () => {
+      apiFetch('/ml/experiencia/resumen', {}, onUnauthorized)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((d) => { if (d) setExperiencia(d) })
+        .catch(() => {})
+    }
+    traerExperiencia()
+    const timer = setInterval(traerExperiencia, 120000)
+    return () => clearInterval(timer)
   }, [])
 
   if (loading) return <div className="loading-state">Cargando resumen...</div>
@@ -283,6 +295,26 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
           activo={false}
           onClick={() => onIrA?.('postventa')}
         />
+        {experiencia && experiencia.revisadas > 0 && (
+          <>
+            <Tile
+              valor={experiencia.con_problemas}
+              label={`Publicación(es) con problemas de experiencia${experiencia.pausadas_por_reputacion ? ` (${experiencia.pausadas_por_reputacion} pausada${experiencia.pausadas_por_reputacion === 1 ? '' : 's'} por ML)` : ''}`}
+              activo={experiencia.con_problemas > 0}
+              colorActivo="var(--alerta)"
+              alerta={experiencia.con_problemas > 0}
+              onClick={() => onIrA?.('experiencia')}
+            />
+            <Tile
+              valor={experiencia.nuevas_24h}
+              label="Nueva(s) con problemas (últimas 24 h)"
+              activo={experiencia.nuevas_24h > 0}
+              colorActivo="var(--alerta)"
+              alerta={experiencia.nuevas_24h > 0}
+              onClick={() => onIrA?.('experiencia')}
+            />
+          </>
+        )}
       </div>
 
       <TicketPromedioView onUnauthorized={onUnauthorized} />
