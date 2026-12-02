@@ -14,6 +14,7 @@ const COLUMNAS = [
   { id: 'ventas_con_problema', label: 'Ventas c/ problema', num: true },
   { id: 'reclamos', label: 'Reclamos', num: true },
   { id: 'cancelaciones', label: 'Cancel.', num: true },
+  { id: 'problema_desde', label: 'Desde' },
   { id: 'titulo_problema', label: 'Qué dice ML' },
 ]
 
@@ -22,6 +23,7 @@ const valorOrden = (d, col) => {
   if (col === 'estado') return d.pausada_por_reputacion ? 0 : d.estado_item === 'paused' ? 1 : 2
   if (col === 'nivel') return d.nivel_valor == null ? 99 : d.nivel_valor
   const v = d[col]
+  if (col === 'problema_desde') return v || ''
   return typeof v === 'number' ? v : String(v || '').toLowerCase()
 }
 
@@ -155,6 +157,7 @@ export default function ExperienciaView({ onUnauthorized }) {
       )}
       {error && <div className="error-state" role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 6 }}>
+        {progreso?.automatico_cada_min ? `Miguelito revisa solo cada ${progreso.automatico_cada_min} min y avisa por Telegram cuando una publicación empieza a tener problemas. ` : ''}
         {actualizadoEn ? `Última lectura de ML: ${fechaHora(actualizadoEn)}.` : 'Todavía no se leyó nada: tocá “Actualizar desde ML” (tarda unos minutos según cuántas publicaciones tengas).'}
       </div>
 
@@ -203,6 +206,14 @@ export default function ExperienciaView({ onUnauthorized }) {
                   <td className="num">{d.ventas_con_problema ? <span className="hist-chip cant">{d.ventas_con_problema}</span> : '—'}</td>
                   <td className="num">{d.reclamos || '—'}</td>
                   <td className="num">{d.cancelaciones || '—'}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {d.problema_desde ? (
+                      <>
+                        {fechaHora(d.problema_desde)}
+                        {Date.now() - new Date(d.problema_desde).getTime() < 86400000 && <div><span className="hist-chip nd">🆕 Nueva</span></div>}
+                      </>
+                    ) : <span style={{ color: 'var(--gray-muted)' }}>—</span>}
+                  </td>
                   <td>
                     {d.titulo_problema || <span style={{ color: 'var(--gray-muted)' }}>—</span>}
                     {d.error && <div style={{ fontSize: 12, color: 'var(--atencion)' }}>⚠ {d.error}</div>}
