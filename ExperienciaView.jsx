@@ -38,6 +38,7 @@ export default function ExperienciaView({ onUnauthorized }) {
   const [error, setError] = useState(null)
   const [progreso, setProgreso] = useState(null)
   const [abierta, setAbierta] = useState(null)
+  const [crudo, setCrudo] = useState({}) // item_id -> texto JSON | 'cargando' | 'error: ...'
   const [orden, setOrden] = useState(null) // null = el orden del servidor (pausadas primero)
   const [desc, setDesc] = useState(true)
   const timer = useRef(null)
@@ -84,6 +85,18 @@ export default function ExperienciaView({ onUnauthorized }) {
       .catch((e) => setError(e.message))
   }
 
+  const verCrudo = (id) => {
+    setCrudo((c) => ({ ...c, [id]: 'cargando' }))
+    apiFetch(`/ml/experiencia/${encodeURIComponent(id)}/crudo`, {}, onUnauthorized)
+      .then(async (res) => {
+        const d = await res.json()
+        if (!res.ok) throw new Error(d.detail || 'Error')
+        return d
+      })
+      .then((d) => setCrudo((c) => ({ ...c, [id]: JSON.stringify(d.crudo, null, 2) })))
+      .catch((e) => setCrudo((c) => ({ ...c, [id]: `error: ${e.message}` })))
+  }
+
   const ordenar = (col) => {
     if (orden === col.id) setDesc(!desc)
     else { setOrden(col.id); setDesc(!!col.num) }
@@ -119,10 +132,10 @@ export default function ExperienciaView({ onUnauthorized }) {
 
       {niveles.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-          <span style={{ fontSize: 12, color: 'var(--gray-muted)' }}>Lo que mandó ML (todas las revisadas):</span>
+          <span style={{ fontSize: 12, color: 'var(--gray-muted)' }}>Lo que mandó ML, por estado de la publicación:</span>
           {niveles.map((n) => (
-            <span key={`${n.color}|${n.texto}|${n.estado}`} className={`hist-chip ${n.con_problemas ? claseColor(n.color) : 'fuera'}`} title={`color ${n.color} · estado ${n.estado}`}>
-              {n.texto} · {n.color} · {n.cantidad}
+            <span key={`${n.estado}|${n.color}|${n.texto}`} className={`hist-chip ${n.con_problemas && n.estado === 'active' ? claseColor(n.color) : 'fuera'}`} title={`publicación ${n.estado} · color ${n.color}`}>
+              {n.estado === 'active' ? 'Activa' : n.estado === 'paused' ? 'Pausada' : n.estado} · {n.texto} · {n.color} · {n.cantidad}
             </span>
           ))}
         </div>
@@ -243,6 +256,13 @@ export default function ExperienciaView({ onUnauthorized }) {
                           {d.acciones.map((a) => <span key={a} className="hist-chip nd">{a}</span>)}
                         </div>
                       )}
+                      <div style={{ marginTop: 8 }}>
+                        {crudo[d.item_id] === undefined ? (
+                          <button className="sort-btn" onClick={() => verCrudo(d.item_id)}>🔍 Ver la respuesta completa de ML</button>
+                        ) : (
+                          <pre style={{ margin: 0, maxHeight: 260, overflow: 'auto', fontSize: 11, background: 'var(--card-bg)', border: '1px solid var(--gray-line)', borderRadius: 6, padding: 8, whiteSpace: 'pre-wrap' }}>{crudo[d.item_id]}</pre>
+                        )}
+                      </div>
                       {!d.subtitulos.length && !d.acciones.length && !d.congelada && <span style={{ color: 'var(--gray-muted)' }}>ML no mandó más detalle para esta publicación.</span>}
                     </td>
                   </tr>
