@@ -53,7 +53,8 @@ const CLASE_RESOLUCION = { nota_credito: 'ok', reembolso: 'ok', reemplazo: 'sku'
 const CON_MONTO = ['nota_credito', 'reembolso']
 
 const COLUMNAS = [
-  { id: 'creado_en', label: 'Fecha', desde: 'desc' },
+  { id: 'creado_en', label: 'Cargada', desde: 'desc' },
+  { id: 'devuelto_en', label: 'Retiro', desde: 'desc' },
   { id: 'proveedor', label: 'Proveedor' },
   { id: 'sku', label: 'SKU' },
   { id: 'producto', label: 'Producto' },
@@ -76,10 +77,10 @@ const FORM_VACIO = { proveedor: '', producto: '', sku: null, cantidad: '1', prec
 function descargarCsv(filas) {
   const num = (n) => (n == null ? '' : String(n).replace('.', ','))
   const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const cab = ['Fecha', 'Proveedor', 'SKU', 'Producto', 'Cantidad', 'Compra sin IVA', 'Total sin IVA', 'Motivo', 'Factura de compra', 'Estado', 'Devuelto el', 'Resolución', 'Monto acreditado', 'Detalle', 'Nota']
+  const cab = ['Cargada el', 'Proveedor', 'SKU', 'Producto', 'Cantidad', 'Compra sin IVA', 'Total sin IVA', 'Motivo', 'Factura de compra', 'Estado', 'Retirada el', 'Resolución', 'Monto acreditado', 'Detalle', 'Nota']
   const datos = filas.map((d) => [
     fechaCorta(d.creado_en), d.proveedor, d.sku || '', d.producto, d.cantidad, num(d.precio_compra_sin_iva), num(d.total_sin_iva),
-    d.motivo || '', d.comprobante_compra || '', d.estado, d.devuelto_en ? fechaCorta(d.devuelto_en) : '',
+    d.motivo || '', d.comprobante_compra || '', d.estado === 'pendiente' ? 'Esperando retiro' : 'Retirada', d.devuelto_en ? fechaCorta(d.devuelto_en) : '',
     ETIQUETAS_RESOLUCION[d.resolucion_tipo] || '', num(d.resolucion_monto), d.resolucion_detalle || '', d.nota || '',
   ])
   const texto = '﻿' + [cab, ...datos].map((f) => f.map(celda).join(';')).join('\r\n')
@@ -128,6 +129,13 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
   const [resolucionMonto, setResolucionMonto] = useState('')
   const [guardandoResolucion, setGuardandoResolucion] = useState(false)
   const ultimoPedido = useRef(0)
+
+  // retiro del proveedor: filas tildadas + fecha en que se las llevó
+  const [seleccion, setSeleccion] = useState(() => new Set())
+  const [fechaRetiro, setFechaRetiro] = useState(hoyISO())
+  const [retirando, setRetirando] = useState(false)
+  const [avisoRetiro, setAvisoRetiro] = useState(null)
+  const barraRetiro = useRef(null)
 
   const fetchDevoluciones = (override = {}) => {
     const p = { proveedor: filtroProveedor, estado: filtroEstado, texto, desde, hasta, ...override }
@@ -197,6 +205,8 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
     if (orden === col.id) setDesc(!desc)
     else { setOrden(col.id); setDesc(col.desde === 'desc') }
   }
+
+  const pendientesVisibles = ordenadas.filter((d) => d.estado === 'pendiente')
 
   const rangoRapido = (dias) => {
     const d = dias ? haceDiasISO(dias) : ''
@@ -305,13 +315,45 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
   }
 
   // ---- acciones por fila ----
-  const marcarDevuelto = (id) => {
-    apiFetch(`/devoluciones-proveedores/${id}/devuelto`, { method: 'POST' }, onUnauthorized).then(() => {
-      // con el filtro en "Pendientes" la fila desaparecería antes de poder cargarle la resolución: pasamos a "Todas"
-      if (filtroEstado === 'pendiente') setFiltroEstado('')
-      else refrescar()
-      abrirResolucion({ id, resolucion_tipo: null })
+  const alternarFila = (id) => {
+    setSeleccion((prev) => {
+      const nueva = new Set(prev)
+      if (nueva.has(id)) nueva.delete(id)
+      else nueva.add(id)
+      return nueva
     })
+  }
+
+  // "Se lo llevó" en una fila: la deja sola tildada y baja a la barra para poner la fecha
+  const elegirParaRetiro = (d) => {
+    setSeleccion(new Set([d.id]))
+    setFechaRetiro(d.devuelto_en ? d.devuelto_en.slice(0, 10) : hoyISO())
+    setAvisoRetiro(null)
+    setTimeout(() => barraRetiro.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
+
+  const confirmarRetiro = () => {
+    if (seleccion.size === 0) return
+    setRetirando(true)
+    setError(null)
+    apiFetch('/devoluciones-proveedores/retirar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [...seleccion], fecha: fechaRetiro }),
+    }, onUnauthorized)
+      .then(async (res) => {
+        const d = await res.json()
+        if (!res.ok) throw new Error(d.detail || 'Error')
+        return d
+      })
+      .then((d) => {
+        setAvisoRetiro(`✅ ${d.retiradas} ${d.retiradas === 1 ? 'devolución marcada' : 'devoluciones marcadas'} como retiradas el ${fechaCorta(`${d.fecha}T12:00:00`)}.`)
+        setSeleccion(new Set())
+        // con el filtro en "Esperando retiro" desaparecerían de la grilla antes de poder cargarles la resolución: pasamos a "Todas"
+        if (filtroEstado === 'pendiente') setFiltroEstado('')
+        else refrescar()
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setRetirando(false))
   }
 
   const borrar = (d) => {
@@ -368,14 +410,14 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
     <div style={{ padding: '0 12px 24px' }}>
       <h2 style={{ margin: '0 0 4px', color: 'var(--charcoal)' }}>↩️ Devoluciones a proveedores</h2>
       <div style={{ fontSize: 13, color: 'var(--gray-muted)', marginBottom: 12 }}>
-        Todo lo que hay que devolver, en una sola grilla: qué, cuánto, a qué costo y cómo se resolvió. Tocá el título de una columna para ordenar.
+        Todo lo que hay que devolver, en una sola grilla: qué, cuánto, a qué costo y cómo se resolvió. Cargalo apenas lo separás (queda guardada la fecha de carga) y cuando el proveedor se lo lleva, tildá lo que se llevó y poné la fecha de retiro. Tocá el título de una columna para ordenar.
       </div>
 
       {t && (
         <>
           <div className="hist-kpis" role="status" aria-live="polite">
-            <div className="hist-kpi amarillo"><small>Por devolver</small><strong>{pesos(t.pendientes_total)}</strong><span className="hist-kpi-sub">{t.pendientes} {t.pendientes === 1 ? 'ítem' : 'ítems'}</span></div>
-            <div className="hist-kpi celeste"><small>Ya devuelto</small><strong>{pesos(t.devueltas_total)}</strong><span className="hist-kpi-sub">{t.devueltas} {t.devueltas === 1 ? 'ítem' : 'ítems'}</span></div>
+            <div className="hist-kpi amarillo"><small>Esperando retiro</small><strong>{pesos(t.pendientes_total)}</strong><span className="hist-kpi-sub">{t.pendientes} {t.pendientes === 1 ? 'ítem' : 'ítems'}</span></div>
+            <div className="hist-kpi celeste"><small>Ya retirado</small><strong>{pesos(t.devueltas_total)}</strong><span className="hist-kpi-sub">{t.devueltas} {t.devueltas === 1 ? 'ítem' : 'ítems'}</span></div>
             <div className="hist-kpi verde"><small>Acreditado</small><strong>{pesos(t.acreditado)}</strong><span className="hist-kpi-sub">NC y reembolsos</span></div>
             <div className="hist-kpi naranja"><small>Devuelto sin resolver</small><strong>{pesos(t.sin_resolver_total)}</strong><span className="hist-kpi-sub">{t.sin_resolver} esperando respuesta</span></div>
           </div>
@@ -398,8 +440,8 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
           <label style={{ ...etiqueta, flex: '1 1 160px' }}>
             Estado
             <select className="corte-input" style={campo} value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
-              <option value="pendiente">Por devolver</option>
-              <option value="devuelto">Ya devueltas</option>
+              <option value="pendiente">Esperando retiro</option>
+              <option value="devuelto">Ya retiradas</option>
               <option value="">Todas</option>
             </select>
           </label>
@@ -444,7 +486,7 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
               <div className="hist-tabla-wrap" style={{ marginTop: 4 }}>
                 <table className="hist-tabla" style={{ minWidth: 560 }}>
                   <thead>
-                    <tr><th>Proveedor</th><th className="num">Devoluciones</th><th className="num">Unidades</th><th className="num">Total s/IVA</th><th className="num">Acreditado</th><th className="num">Por devolver</th></tr>
+                    <tr><th>Proveedor</th><th className="num">Devoluciones</th><th className="num">Unidades</th><th className="num">Total s/IVA</th><th className="num">Acreditado</th><th className="num">Esperando retiro</th></tr>
                   </thead>
                   <tbody>
                     {stats.top_proveedores.length === 0 && <tr><td colSpan={6} style={{ color: 'var(--gray-muted)' }}>Todavía no hay devoluciones cargadas.</td></tr>}
@@ -578,10 +620,28 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
         </div>
       )}
 
+      {avisoRetiro && <div role="status" style={{ marginTop: 10, color: 'var(--ok)', fontWeight: 700 }}>{avisoRetiro}</div>}
+
+      {seleccion.size > 0 && (
+        <div ref={barraRetiro} className="dev-barra-retiro" role="region" aria-label="Retiro del proveedor">
+          <strong>{seleccion.size} {seleccion.size === 1 ? 'devolución elegida' : 'devoluciones elegidas'}</strong>
+          <label style={{ ...etiqueta, flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 13, color: 'inherit' }}>
+            Fecha en que se las llevó el proveedor
+            <input type="date" className="corte-input" style={{ width: 150, maxWidth: 'none' }} value={fechaRetiro} max={hoyISO()} onChange={(e) => setFechaRetiro(e.target.value)} />
+          </label>
+          <button className="scan-btn" onClick={confirmarRetiro} disabled={retirando || !fechaRetiro}>{retirando ? '⏳ Guardando…' : '✅ Confirmar retiro'}</button>
+          <button className="revert-btn" onClick={() => setSeleccion(new Set())} disabled={retirando}>Cancelar</button>
+        </div>
+      )}
+
       <div className="hist-tabla-wrap">
         <table className="hist-tabla dev-tabla" style={{ minWidth: 1000 }}>
           <thead>
             <tr>
+              <th style={{ width: 28 }}>
+                <input type="checkbox" aria-label="Elegir todas las que esperan retiro" checked={pendientesVisibles.length > 0 && pendientesVisibles.every((d) => seleccion.has(d.id))}
+                  onChange={(e) => setSeleccion(e.target.checked ? new Set(pendientesVisibles.map((d) => d.id)) : new Set())} />
+              </th>
               {COLUMNAS.map((c) => (
                 <th key={c.id} className={`${c.num ? 'num' : ''} ${orden === c.id ? 'activa' : ''}`} aria-sort={orden === c.id ? (desc ? 'descending' : 'ascending') : 'none'}>
                   <button type="button" onClick={() => ordenarPor(c)} title="Ordenar por esta columna">
@@ -593,16 +653,17 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
             </tr>
           </thead>
           <tbody>
-            {cargando && ordenadas.length === 0 && <tr><td colSpan={COLUMNAS.length + 1} style={{ color: 'var(--gray-muted)' }}>Cargando...</td></tr>}
+            {cargando && ordenadas.length === 0 && <tr><td colSpan={COLUMNAS.length + 2} style={{ color: 'var(--gray-muted)' }}>Cargando...</td></tr>}
             {!cargando && ordenadas.length === 0 && (
-              <tr><td colSpan={COLUMNAS.length + 1} style={{ color: 'var(--gray-muted)' }}>No hay devoluciones con estos filtros.</td></tr>
+              <tr><td colSpan={COLUMNAS.length + 2} style={{ color: 'var(--gray-muted)' }}>No hay devoluciones con estos filtros.</td></tr>
             )}
             {ordenadas.map((d) => (
               <Fragment key={d.id}>
                 <tr className={d.resolucion_tipo === 'rechazado' ? 'nc' : ''}>
+                  <td><input type="checkbox" aria-label={`Elegir ${d.producto}`} checked={seleccion.has(d.id)} onChange={() => alternarFila(d.id)} /></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fechaCorta(d.creado_en)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {fechaCorta(d.creado_en)}
-                    {d.devuelto_en && <div style={{ fontSize: 11, color: 'var(--gray-muted)' }}>devuelto {fechaCorta(d.devuelto_en)}</div>}
+                    {d.devuelto_en ? fechaCorta(d.devuelto_en) : <span className="hist-chip nd">⏳ Esperando</span>}
                   </td>
                   <td><strong>{d.proveedor}</strong></td>
                   <td>{d.sku ? <span className="hist-chip sku">{d.sku}</span> : <span className="hist-chip nada">sin SKU</span>}</td>
@@ -617,8 +678,8 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
                   <td>{d.comprobante_compra || <span style={{ color: 'var(--gray-muted)' }}>—</span>}</td>
                   <td>
                     {d.estado === 'pendiente'
-                      ? <span className="hist-chip nd">⏳ Por devolver</span>
-                      : <span className="hist-chip fc">✅ Devuelto</span>}
+                      ? <span className="hist-chip nd">⏳ Esperando retiro</span>
+                      : <span className="hist-chip fc">✅ Retirada</span>}
                   </td>
                   <td>
                     {d.resolucion_tipo ? (
@@ -633,10 +694,11 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 150 }}>
-                      {d.estado === 'pendiente' && <button className="scan-btn" onClick={() => marcarDevuelto(d.id)}>✅ Devolví</button>}
+                      {d.estado === 'pendiente' && <button className="scan-btn" onClick={() => elegirParaRetiro(d)}>✅ Se lo llevó</button>}
                       {d.estado === 'devuelto' && resolucionAbiertaId !== d.id && (
                         <button className="sort-btn" onClick={() => abrirResolucion(d)}>📝 {d.resolucion_tipo ? 'Resolución' : 'Resolver'}</button>
                       )}
+                      {d.estado === 'devuelto' && <button className="sort-btn" onClick={() => elegirParaRetiro(d)} title="Cambiar la fecha de retiro">📅</button>}
                       {d.tiene_foto && <button className="sort-btn" onClick={() => verFoto(d.id)} title="Ver foto">📷</button>}
                       <button className="sort-btn" onClick={() => abrirEdicion(d)} title="Editar">✏️</button>
                       <button className="revert-btn" onClick={() => borrar(d)} title="Borrar">✕</button>
@@ -645,7 +707,7 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
                 </tr>
                 {resolucionAbiertaId === d.id && (
                   <tr>
-                    <td colSpan={COLUMNAS.length + 1} style={{ background: 'var(--bg-aviso)' }}>
+                    <td colSpan={COLUMNAS.length + 2} style={{ background: 'var(--bg-aviso)' }}>
                       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                         <label style={{ ...etiqueta, flex: '1 1 190px' }}>
                           ¿Cómo se resolvió?
