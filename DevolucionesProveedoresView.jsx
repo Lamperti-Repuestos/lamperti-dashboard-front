@@ -135,7 +135,7 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
   const [fechaRetiro, setFechaRetiro] = useState(hoyISO())
   const [retirando, setRetirando] = useState(false)
   const [avisoRetiro, setAvisoRetiro] = useState(null)
-  const barraRetiro = useRef(null)
+  const [modalRetiro, setModalRetiro] = useState(false)
 
   const fetchDevoluciones = (override = {}) => {
     const p = { proveedor: filtroProveedor, estado: filtroEstado, texto, desde, hasta, ...override }
@@ -329,7 +329,7 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
     setSeleccion(new Set([d.id]))
     setFechaRetiro(d.devuelto_en ? d.devuelto_en.slice(0, 10) : hoyISO())
     setAvisoRetiro(null)
-    setTimeout(() => barraRetiro.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+    setModalRetiro(true)
   }
 
   const confirmarRetiro = () => {
@@ -348,6 +348,7 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
       .then((d) => {
         setAvisoRetiro(`✅ ${d.retiradas} ${d.retiradas === 1 ? 'devolución marcada' : 'devoluciones marcadas'} como retiradas el ${fechaCorta(`${d.fecha}T12:00:00`)}.`)
         setSeleccion(new Set())
+        setModalRetiro(false)
         // con el filtro en "Sin retirar" desaparecerían de la grilla antes de poder cargarles la resolución: pasamos a "Todas"
         if (filtroEstado === 'pendiente') setFiltroEstado('')
         else refrescar()
@@ -622,15 +623,33 @@ export default function DevolucionesProveedoresView({ onUnauthorized }) {
 
       {avisoRetiro && <div role="status" style={{ marginTop: 10, color: 'var(--ok)', fontWeight: 700 }}>{avisoRetiro}</div>}
 
-      {seleccion.size > 0 && (
-        <div ref={barraRetiro} className="dev-barra-retiro" role="region" aria-label="Retiro del proveedor">
+      {seleccion.size > 0 && !modalRetiro && (
+        <div className="dev-barra-retiro" role="region" aria-label="Devoluciones elegidas">
           <strong>{seleccion.size} {seleccion.size === 1 ? 'devolución elegida' : 'devoluciones elegidas'}</strong>
-          <label style={{ ...etiqueta, flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 13, color: 'inherit' }}>
-            Fecha de retiro por el proveedor
-            <input type="date" className="corte-input" style={{ width: 150, maxWidth: 'none' }} value={fechaRetiro} max={hoyISO()} onChange={(e) => setFechaRetiro(e.target.value)} />
-          </label>
-          <button className="scan-btn" onClick={confirmarRetiro} disabled={retirando || !fechaRetiro}>{retirando ? '⏳ Guardando…' : '✅ Confirmar retiro'}</button>
-          <button className="revert-btn" onClick={() => setSeleccion(new Set())} disabled={retirando}>Cancelar</button>
+          <button className="scan-btn" onClick={() => { setFechaRetiro(hoyISO()); setAvisoRetiro(null); setModalRetiro(true) }}>📅 Registrar retiro</button>
+          <button className="revert-btn" onClick={() => setSeleccion(new Set())}>Cancelar</button>
+        </div>
+      )}
+
+      {modalRetiro && seleccion.size > 0 && (
+        <div className="modal-overlay" onClick={() => !retirando && setModalRetiro(false)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Registrar retiro" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
+            <div className="modal-header">
+              <h3>Registrar retiro del proveedor</h3>
+              <button className="modal-close" onClick={() => setModalRetiro(false)} disabled={retirando} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="modal-body">
+              <p style={{ margin: '0 0 12px' }}><strong>{seleccion.size} {seleccion.size === 1 ? 'devolución' : 'devoluciones'}</strong> {seleccion.size === 1 ? 'pasa' : 'pasan'} a retirada{seleccion.size === 1 ? '' : 's'}.</p>
+              <label style={{ ...etiqueta, fontSize: 13 }}>
+                Fecha de retiro
+                <input type="date" className="corte-input" style={{ width: 170, maxWidth: 'none' }} value={fechaRetiro} max={hoyISO()} onChange={(e) => setFechaRetiro(e.target.value)} autoFocus />
+              </label>
+            </div>
+            <div className="modal-footer">
+              <button className="revert-btn" onClick={() => setModalRetiro(false)} disabled={retirando}>Cancelar</button>
+              <button className="scan-btn" onClick={confirmarRetiro} disabled={retirando || !fechaRetiro}>{retirando ? '⏳ Guardando…' : '✅ Confirmar retiro'}</button>
+            </div>
+          </div>
         </div>
       )}
 
