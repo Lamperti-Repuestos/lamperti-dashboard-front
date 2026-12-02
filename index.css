@@ -1782,3 +1782,14 @@ button {
 .dev-tabla thead th { font-size: 11px; padding: 9px 6px; }
 .dev-tabla tbody td { padding: 6px; font-size: 13px; word-break: break-word; }
 .dev-tabla tbody td .scan-btn, .dev-tabla tbody td .sort-btn, .dev-tabla tbody td .revert-btn { padding: 4px 8px; font-size: 12px; }
+
+/* ---- Semáforo de experiencia (pestaña Problemas de experiencia) ---- */
+.exp-semaforo { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; margin-top: 10px; }
+.exp-luz { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 84px; padding: 8px 14px; border-radius: var(--radius); color: #fff; line-height: 1.15; }
+.exp-luz strong { font-family: 'IBM Plex Mono', monospace; font-size: 22px; }
+.exp-luz span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.exp-luz.rojo { background: var(--alerta); }
+.exp-luz.naranja { background: #E8892B; }
+.exp-luz.verde { background: #2E7D4F; }
+.exp-luz.gris { background: var(--gray-muted); }
+.exp-semaforo-nota { flex: 1 1 220px; align-self: center; font-size: 12px; color: var(--gray-muted); }

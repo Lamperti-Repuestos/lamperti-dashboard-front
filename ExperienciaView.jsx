@@ -30,7 +30,7 @@ const valorOrden = (d, col) => {
 export default function ExperienciaView({ onUnauthorized }) {
   const [items, setItems] = useState([])
   const [totales, setTotales] = useState(null)
-  const [niveles, setNiveles] = useState([])
+  const [semaforo, setSemaforo] = useState(null)
   const [actualizadoEn, setActualizadoEn] = useState(null)
   const [soloProblemas, setSoloProblemas] = useState(true)
   const [texto, setTexto] = useState('')
@@ -55,7 +55,7 @@ export default function ExperienciaView({ onUnauthorized }) {
         if (!res.ok) throw new Error(d.detail || 'Error')
         return d
       })
-      .then((d) => { setItems(d.items); setTotales(d.totales); setNiveles(d.niveles || []); setActualizadoEn(d.actualizado_en); setError(null) })
+      .then((d) => { setItems(d.items); setTotales(d.totales); setSemaforo(d.semaforo || null); setActualizadoEn(d.actualizado_en); setError(null) })
       .catch((e) => setError(e.message))
       .finally(() => setCargando(false))
   }
@@ -130,14 +130,16 @@ export default function ExperienciaView({ onUnauthorized }) {
         </div>
       )}
 
-      {niveles.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-          <span style={{ fontSize: 12, color: 'var(--gray-muted)' }}>Lo que mandó ML, por estado de la publicación:</span>
-          {niveles.map((n) => (
-            <span key={`${n.estado}|${n.color}|${n.texto}`} className={`hist-chip ${n.con_problemas && n.estado === 'active' ? claseColor(n.color) : 'fuera'}`} title={`publicación ${n.estado} · color ${n.color}`}>
-              {n.estado === 'active' ? 'Activa' : n.estado === 'paused' ? 'Pausada' : n.estado} · {n.texto} · {n.color} · {n.cantidad}
-            </span>
-          ))}
+      {semaforo && (
+        <div className="exp-semaforo" aria-label="Semáforo de experiencia de las publicaciones activas">
+          <div className="exp-luz rojo"><strong>{semaforo.rojo}</strong><span>Mala</span></div>
+          <div className="exp-luz naranja"><strong>{semaforo.naranja}</strong><span>Media</span></div>
+          <div className="exp-luz verde"><strong>{semaforo.verde}</strong><span>Buena</span></div>
+          <div className="exp-luz gris"><strong>{semaforo.gris + semaforo.otros}</strong><span>Sin ventas</span></div>
+          <div className="exp-semaforo-nota">
+            Publicaciones <strong>activas</strong>, igual que el filtro de ML. Con problemas = rojo + naranja.
+            {semaforo.pausadas > 0 ? ` Hay ${semaforo.pausadas} pausadas que no cuentan.` : ''}
+          </div>
         </div>
       )}
 
