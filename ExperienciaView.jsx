@@ -28,6 +28,7 @@ const valorOrden = (d, col) => {
 export default function ExperienciaView({ onUnauthorized }) {
   const [items, setItems] = useState([])
   const [totales, setTotales] = useState(null)
+  const [niveles, setNiveles] = useState([])
   const [actualizadoEn, setActualizadoEn] = useState(null)
   const [soloProblemas, setSoloProblemas] = useState(true)
   const [texto, setTexto] = useState('')
@@ -51,7 +52,7 @@ export default function ExperienciaView({ onUnauthorized }) {
         if (!res.ok) throw new Error(d.detail || 'Error')
         return d
       })
-      .then((d) => { setItems(d.items); setTotales(d.totales); setActualizadoEn(d.actualizado_en); setError(null) })
+      .then((d) => { setItems(d.items); setTotales(d.totales); setNiveles(d.niveles || []); setActualizadoEn(d.actualizado_en); setError(null) })
       .catch((e) => setError(e.message))
       .finally(() => setCargando(false))
   }
@@ -111,6 +112,17 @@ export default function ExperienciaView({ onUnauthorized }) {
           <div className="hist-kpi"><small>Pausadas por ML</small><strong>{totales.pausadas_por_reputacion}</strong><span className="hist-kpi-sub">por reputación</span></div>
           <div className="hist-kpi amarillo"><small>Reclamos</small><strong>{totales.reclamos}</strong><span className="hist-kpi-sub">en las que tienen problemas</span></div>
           <div className="hist-kpi celeste"><small>Cancelaciones</small><strong>{totales.cancelaciones}</strong><span className="hist-kpi-sub">en las que tienen problemas</span></div>
+        </div>
+      )}
+
+      {niveles.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+          <span style={{ fontSize: 12, color: 'var(--gray-muted)' }}>Lo que mandó ML (todas las revisadas):</span>
+          {niveles.map((n) => (
+            <span key={`${n.color}|${n.texto}|${n.estado}`} className={`hist-chip ${n.con_problemas ? claseColor(n.color) : 'fuera'}`} title={`color ${n.color} · estado ${n.estado}`}>
+              {n.texto} · {n.color} · {n.cantidad}
+            </span>
+          ))}
         </div>
       )}
 
