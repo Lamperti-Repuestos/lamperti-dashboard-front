@@ -77,6 +77,7 @@ export default function PickingListView({ onUnauthorized }) {
   const [onlyChecked, setOnlyChecked] = useState(false)
   const [onlyFaltantes, setOnlyFaltantes] = useState(false)
   const [mostrarCortes, setMostrarCortes] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
   const [mostrarDiagnostico, setMostrarDiagnostico] = useState(false)
 
   const estadoFiltro = onlyChecked ? 'separados' : hideChecked ? 'pendientes' : 'todos'
@@ -202,8 +203,18 @@ export default function PickingListView({ onUnauthorized }) {
       grupos = grupos.filter((g) => g.productos.some((p) => p.faltante))
     }
 
+    // buscador: cada palabra tiene que aparecer en título, SKU, ID de publicación o comprador
+    const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const palabras = norm(busqueda).split(/\s+/).filter(Boolean)
+    if (palabras.length > 0) {
+      const textoProd = (p) => norm(`${p.title} ${p.sku} ${p.item_id}`)
+      const cumple = (txt) => palabras.every((w) => txt.includes(w))
+      items = items.filter((it) => cumple(`${textoProd(it)} ${norm((it.ventas || []).map((v) => v.comprador).join(' '))}`))
+      grupos = grupos.filter((g) => cumple(`${norm(g.comprador)} ${g.productos.map(textoProd).join(' ')}`))
+    }
+
     return { items, grupos }
-  }, [data, typeFilter, hideChecked, onlyChecked, onlyFaltantes])
+  }, [data, typeFilter, hideChecked, onlyChecked, onlyFaltantes, busqueda])
 
   // Mezclamos grupos e items sueltos en una sola lista, ordenada por lo
   // último vendido primero - lo ya separado se hunde al final. Así, al
@@ -250,6 +261,21 @@ export default function PickingListView({ onUnauthorized }) {
   return (
     <>
       <div className="controls">
+        <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 380 }}>
+          <input
+            type="search"
+            className="corte-input"
+            style={{ width: '100%', maxWidth: 'none', boxSizing: 'border-box', padding: '8px 34px 8px 12px' }}
+            placeholder="🔎 Buscar por producto, SKU o comprador…"
+            aria-label="Buscar en Para separar"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+          />
+          {busqueda && (
+            <button type="button" aria-label="Borrar búsqueda" onClick={() => setBusqueda('')}
+              style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: 'var(--gray-muted)' }}>✕</button>
+          )}
+        </div>
         <button className="sort-btn" onClick={() => setMostrarCortes((v) => !v)}>
           ⚙ Cortes {mostrarCortes ? '▲' : '▼'}
         </button>
@@ -387,7 +413,7 @@ export default function PickingListView({ onUnauthorized }) {
         {!loading && !error && data && (
           <>
             {filtered.items.length === 0 && filtered.grupos.length === 0 && (
-              <div className="empty-state">No hay nada para separar con este filtro. 🎉</div>
+              <div className="empty-state">{busqueda ? `Nada coincide con "${busqueda}".` : "No hay nada para separar con este filtro. 🎉"}</div>
             )}
 
             {entradasOrdenadas.map((entrada) =>
