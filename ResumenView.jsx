@@ -2,29 +2,10 @@ import { useEffect, useState } from 'react'
 import { apiFetch } from './api.js'
 import TicketPromedioView from './TicketPromedioView.jsx'
 import AldoAvatar from './AldoAvatar.jsx'
-
-function Tile({ valor, label, activo, colorActivo, onClick, alerta }) {
-  return (
-    <button
-      type="button"
-      className={`resumen-tile ${activo ? '' : 'resumen-tile-neutro'}`}
-      style={activo ? { background: colorActivo } : undefined}
-      onClick={onClick}
-    >
-      {alerta && <div className="resumen-tile-alerta">⚠</div>}
-      <div className="resumen-tile-valor">{valor}</div>
-      <div className="resumen-tile-label">{label}</div>
-      {onClick && <span className="resumen-tile-flecha">›</span>}
-    </button>
-  )
-}
+import AlertasResumen from './AlertasResumen.jsx'
 
 export default function ResumenView({ onUnauthorized, onIrA }) {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
   const [ventas, setVentas] = useState(null)
-  const [experiencia, setExperiencia] = useState(null)
   const [editandoObjetivo, setEditandoObjetivo] = useState(false)
   const [nuevaMeta, setNuevaMeta] = useState('')
   const [nuevoTicket, setNuevoTicket] = useState('')
@@ -33,40 +14,11 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
   const [guardandoObjetivo, setGuardandoObjetivo] = useState(false)
 
   useEffect(() => {
-    apiFetch('/resumen-dia', {}, onUnauthorized)
-      .then(async (res) => {
-        const d = await res.json()
-        if (!res.ok) throw new Error(d.detail || 'Error')
-        return d
-      })
-      .then((d) => {
-        setData(d)
-        setLoading(false)
-      })
-      .catch((err) => {
-        setError(err.message)
-        setLoading(false)
-      })
-
     apiFetch('/ventas/hoy', {}, onUnauthorized)
       .then((res) => res.json())
       .then(setVentas)
       .catch(() => {})
-
-    // Problemas de experiencia de ML: se refresca solo cada 2 minutos mientras el Resumen está abierto.
-    const traerExperiencia = () => {
-      apiFetch('/ml/experiencia/resumen', {}, onUnauthorized)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((d) => { if (d) setExperiencia(d) })
-        .catch(() => {})
-    }
-    traerExperiencia()
-    const timer = setInterval(traerExperiencia, 120000)
-    return () => clearInterval(timer)
   }, [])
-
-  if (loading) return <div className="loading-state">Cargando resumen...</div>
-  if (error) return <div className="error-state">Error: {error}</div>
 
   const guardarObjetivo = () => {
     const meta = Number(nuevaMeta) || 0
@@ -265,57 +217,7 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
         </div>
       )}
 
-      <div className="resumen-grid">
-        <Tile
-          valor={data.total_pendiente_separar}
-          label="Unidades pendientes de separar"
-          activo={data.total_pendiente_separar > 0}
-          colorActivo="var(--atencion)"
-          onClick={() => onIrA?.('picking')}
-        />
-        <Tile
-          valor={data.productos_sobreventa}
-          label="Producto(s) en sobreventa (48h)"
-          activo={data.productos_sobreventa > 0}
-          colorActivo="var(--alerta)"
-          alerta={data.productos_sobreventa > 0}
-          onClick={() => onIrA?.('metricas')}
-        />
-        <Tile
-          valor={data.reclamos_con_deadline_hoy.length}
-          label="Reclamo(s) con vencimiento hoy"
-          activo={data.reclamos_con_deadline_hoy.length > 0}
-          colorActivo="var(--atencion)"
-          alerta={data.reclamos_con_deadline_hoy.length > 0}
-          onClick={() => onIrA?.('postventa')}
-        />
-        <Tile
-          valor={data.reclamos_abiertos_total}
-          label="Reclamos abiertos (total)"
-          activo={false}
-          onClick={() => onIrA?.('postventa')}
-        />
-        {experiencia && experiencia.revisadas > 0 && (
-          <>
-            <Tile
-              valor={experiencia.con_problemas}
-              label={`Publicación(es) con problemas de experiencia${experiencia.pausadas_por_reputacion ? ` (${experiencia.pausadas_por_reputacion} pausada${experiencia.pausadas_por_reputacion === 1 ? '' : 's'} por ML)` : ''}`}
-              activo={experiencia.con_problemas > 0}
-              colorActivo="var(--alerta)"
-              alerta={experiencia.con_problemas > 0}
-              onClick={() => onIrA?.('experiencia')}
-            />
-            <Tile
-              valor={experiencia.nuevas_24h}
-              label="Nueva(s) con problemas (últimas 24 h)"
-              activo={experiencia.nuevas_24h > 0}
-              colorActivo="var(--alerta)"
-              alerta={experiencia.nuevas_24h > 0}
-              onClick={() => onIrA?.('experiencia')}
-            />
-          </>
-        )}
-      </div>
+      <AlertasResumen onUnauthorized={onUnauthorized} onIrA={onIrA} />
 
       <TicketPromedioView onUnauthorized={onUnauthorized} />
     </>

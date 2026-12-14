@@ -480,66 +480,26 @@ button {
 }
 
 /* Summary */
-.resumen-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  padding: var(--pad);
-  max-width: 480px;
-  margin: 0 auto;
-}
-
-.resumen-tile {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  border-radius: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-  color: var(--white);
-  text-align: center;
-  border: none;
-  font-family: inherit;
-  cursor: pointer;
-  width: 100%;
-}
-
-.resumen-tile-neutro {
-  background: var(--card-bg);
-  border: 1px solid var(--gray-line);
-  color: var(--charcoal);
-}
-
-.resumen-tile-flecha {
-  position: absolute;
-  bottom: 8px;
-  right: 10px;
-  font-size: 15px;
-  opacity: 0.6;
-}
-
-.resumen-tile-valor {
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.resumen-tile-label {
-  font-size: 12.5px;
-  font-weight: 600;
-  margin-top: 7px;
-  opacity: 0.95;
-}
-
-.resumen-tile-alerta {
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  font-size: 16px;
-}
+/* Alertas del Resumen (se definen en alertasResumen.js) */
+.alertas { width: 100%; box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: var(--pad); display: flex; flex-direction: column; gap: 14px; }
+.alertas-resumen { font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: var(--radius); align-self: flex-start; }
+.alertas-resumen-hay { background: var(--bg-faltante); color: var(--charcoal); border: 1px solid var(--alerta); }
+.alertas-resumen-ok { background: var(--bg-parcial); color: var(--charcoal); border: 1px solid var(--ok); }
+.alertas-grupo-titulo { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-muted); }
+.alertas-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px 14px; align-items: start; }
+.alertas-grilla { display: flex; flex-direction: column; gap: 10px; }
+.alerta-tarjeta { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 34px 12px 14px; min-height: 64px; border-radius: 14px; border: 1px solid var(--gray-line); font-family: inherit; text-align: left; width: 100%; box-sizing: border-box; background: var(--card-bg); color: var(--charcoal); }
+button.alerta-tarjeta { cursor: pointer; }
+button.alerta-tarjeta:hover { filter: brightness(1.08); }
+.alerta-critica { background: var(--alerta); border-color: var(--alerta); color: #fff; }
+.alerta-atencion { background: var(--atencion); border-color: var(--atencion); color: #fff; }
+.alerta-valor { font-family: 'IBM Plex Mono', monospace; font-size: 30px; font-weight: 700; line-height: 1; min-width: 3ch; flex-shrink: 0; text-align: center; }
+.alerta-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.alerta-titulo { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.alerta-detalle { font-size: 11.5px; opacity: .85; }
+.alerta-icono { position: absolute; top: 6px; right: 9px; font-size: 13px; }
+.alerta-flecha { position: absolute; bottom: 6px; right: 11px; font-size: 15px; opacity: .6; }
+.alertas-estado { max-width: 980px; margin: 0 auto; padding: 8px var(--pad); font-size: 12.5px; color: var(--gray-muted); }
 
 .tutorial-overlay {
   position: fixed;
