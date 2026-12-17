@@ -1128,7 +1128,7 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
   padding: 4px 0;
 }
 
-.sale-line span:nth-child(2) {
+.sale-line span:nth-of-type(2) {
   flex: 1 1 120px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1754,3 +1754,7 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
 .exp-luz.gris { background: var(--gray-muted); }
 .exp-semaforo-nota { flex: 1 1 220px; align-self: center; font-size: 12px; color: var(--gray-muted); }
 .dev-barra-retiro { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 10px; padding: 10px 14px; border-radius: var(--radius); border: 2px solid var(--yellow); background: var(--bg-aviso); color: var(--charcoal); }
+
+.sale-line-check { align-items: center; cursor: pointer; }
+.sale-line-hecha { opacity: .55; text-decoration: line-through; }
+.sale-checkbox { width: 18px; height: 18px; flex-shrink: 0; margin: 0; }

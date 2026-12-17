@@ -147,9 +147,9 @@ export default function PickingListView({ onUnauthorized }) {
   const toggleChecked = (item) => {
     const newChecked = !item.checked
     if (newChecked) {
-      patchItem(item.estado_id, item.period_key, { checked: true, pendiente: 0, ya_separado: item.total })
+      patchItem(item.estado_id, item.period_key, { checked: true, pendiente: 0, ya_separado: item.total, ventas: (item.ventas || []).map((v) => ({ ...v, separada: true })) })
     } else {
-      patchItem(item.estado_id, item.period_key, { checked: false, pendiente: item.total, ya_separado: 0 })
+      patchItem(item.estado_id, item.period_key, { checked: false, pendiente: item.total, ya_separado: 0, ventas: (item.ventas || []).map((v) => ({ ...v, separada: false })) })
     }
     apiFetch('/ml/picking-list/check', {
       method: 'POST',
@@ -161,6 +161,28 @@ export default function PickingListView({ onUnauthorized }) {
         cantidad_actual: newChecked ? item.total : null,
       }),
     }).catch(() => patchItem(item.estado_id, item.period_key, { checked: !newChecked }))
+  }
+
+  // Tilda de a UNA venta: el producto queda pendiente solo por las ventas que faltan.
+  const toggleVenta = (item, venta) => {
+    const separada = !venta.separada
+    const ventas = (item.ventas || []).map((v) => (v.order_id === venta.order_id ? { ...v, separada } : v))
+    const ya = Math.min(item.total, ventas.reduce((acc, v) => acc + (v.separada ? v.cantidad : 0), 0))
+    patchItem(item.estado_id, item.period_key, { ventas, ya_separado: ya, pendiente: item.total - ya, checked: ya >= item.total })
+    apiFetch('/ml/picking-list/venta', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        period_key: item.period_key,
+        item_id: item.estado_id,
+        order_id: venta.order_id,
+        cantidad: venta.cantidad,
+        separada,
+        // estado de TODAS las ventas antes del click: si el producto estaba tildado entero, el servidor lo reparte
+        ventas: (item.ventas || []).map((v) => ({ order_id: v.order_id, cantidad: v.cantidad, separada: !!v.separada })),
+      }),
+    }).then((res) => { if (!res.ok) throw new Error() })
+      .catch(() => { patchItem(item.estado_id, item.period_key, { ventas: item.ventas, ya_separado: item.ya_separado, pendiente: item.pendiente, checked: item.checked }); fetchList() })
   }
 
   const toggleFaltante = (item) => {
@@ -451,17 +473,26 @@ export default function PickingListView({ onUnauthorized }) {
                     className="detail-toggle"
                     onClick={() => toggleExpanded(entrada.data.item_id)}
                   >
-                    {expanded.has(entrada.data.item_id) ? '▲ ocultar ventas' : `▼ ver ${entrada.data.ventas.length} venta(s)`}
+                    {expanded.has(entrada.data.item_id)
+                      ? '▲ ocultar ventas'
+                      : `▼ ver ${entrada.data.ventas.length} ${entrada.data.ventas.length === 1 ? 'venta' : 'ventas'}${entrada.data.ventas.some((v) => v.separada) ? ` · ${entrada.data.ventas.filter((v) => v.separada).length} separada${entrada.data.ventas.filter((v) => v.separada).length === 1 ? '' : 's'}` : ''}`}
                   </button>
 
                   {expanded.has(entrada.data.item_id) && (
                     <div className="sale-detail">
                       {entrada.data.ventas.map((venta, i) => (
-                        <div className="sale-line" key={i}>
+                        <label className={`sale-line sale-line-check ${venta.separada ? 'sale-line-hecha' : ''}`} key={venta.order_id ?? i}>
+                          <input
+                            type="checkbox"
+                            className="pick-checkbox sale-checkbox"
+                            checked={!!venta.separada}
+                            onChange={() => toggleVenta(entrada.data, venta)}
+                            aria-label={`Separé la venta de ${venta.comprador}`}
+                          />
                           <span className="mono">{venta.fecha_hora}</span>
                           <span>{venta.comprador}</span>
                           <span className="mono">×{venta.cantidad}</span>
-                        </div>
+                        </label>
                       ))}
                     </div>
                   )}
