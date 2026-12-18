@@ -1758,3 +1758,17 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
 .sale-line-check { align-items: center; cursor: pointer; }
 .sale-line-hecha { opacity: .55; text-decoration: line-through; }
 .sale-checkbox { width: 18px; height: 18px; flex-shrink: 0; margin: 0; }
+
+/* Gag: ventas en polillas */
+.polillas { margin: 12px auto 0; max-width: 560px; }
+.polillas-cielo { position: relative; height: 130px; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 0%, rgba(255,230,120,.35), rgba(0,0,0,.25) 70%); border: 1px solid var(--gray-line); }
+.polilla { position: absolute; }
+.polilla-vuela { animation: polilla-deriva 3.2s ease-in-out infinite alternate; }
+.polilla-ala-izq, .polilla-ala-der { transform-box: fill-box; animation: polilla-aleteo .28s ease-in-out infinite alternate; }
+.polilla-ala-izq { transform-origin: 100% 50%; }
+.polilla-ala-der { transform-origin: 0% 50%; animation-direction: alternate; }
+@keyframes polilla-aleteo { from { transform: scaleX(1); } to { transform: scaleX(.35); } }
+@keyframes polilla-deriva { from { transform: translate(-10px, 6px) rotate(-8deg); } to { transform: translate(12px, -8px) rotate(8deg); } }
+.polillas-leyenda { margin-top: 8px; font-size: 14px; color: var(--navy); }
+.polillas-regla { margin-top: 2px; font-size: 11px; color: var(--gray-muted); }
+@media (prefers-reduced-motion: reduce) { .polilla-vuela, .polilla-ala-izq, .polilla-ala-der { animation: none; } }

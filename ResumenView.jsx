@@ -3,8 +3,10 @@ import { apiFetch } from './api.js'
 import TicketPromedioView from './TicketPromedioView.jsx'
 import AldoAvatar from './AldoAvatar.jsx'
 import AlertasResumen from './AlertasResumen.jsx'
+import PolillasGag from './PolillasGag.jsx'
 
 export default function ResumenView({ onUnauthorized, onIrA }) {
+  const [polillas, setPolillas] = useState(false)
   const [ventas, setVentas] = useState(null)
   const [editandoObjetivo, setEditandoObjetivo] = useState(false)
   const [nuevaMeta, setNuevaMeta] = useState('')
@@ -88,10 +90,18 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
             Ventas hoy
           </div>
           {ventas.ordenes != null && ventas.ordenes !== ventas.total && (
-            <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 2 }} title="Un carrito con varios productos cuenta como una venta, como en la pantalla Ventas de ML. El monitor de ventas de ML cuenta cada producto.">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setPolillas((v) => !v)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPolillas((v) => !v) } }}
+              style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 2, cursor: 'default' }}
+              title="Un carrito con varios productos cuenta como una venta, como en la pantalla Ventas de ML. El monitor de ventas de ML cuenta cada producto."
+            >
               {ventas.ordenes} contando cada producto de los multiproducto
             </div>
           )}
+          {polillas && ventas.ordenes != null && <PolillasGag ventas={ventas.total} productosExtra={ventas.ordenes - ventas.total} />}
 
           {ventas.ticket_promedio !== undefined && (
             <div style={{ marginTop: 10, fontSize: 15, color: 'var(--navy)' }}>
