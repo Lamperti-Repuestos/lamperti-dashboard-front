@@ -90,15 +90,15 @@ export default function ResumenView({ onUnauthorized, onIrA }) {
             Ventas hoy
           </div>
           {ventas.ordenes != null && ventas.ordenes !== ventas.total && (
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setPolillas((v) => !v)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPolillas((v) => !v) } }}
-              style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 2, cursor: 'default' }}
-              title="Un carrito con varios productos cuenta como una venta, como en la pantalla Ventas de ML. El monitor de ventas de ML cuenta cada producto."
-            >
-              {ventas.ordenes} contando cada producto de los multiproducto
+            <div style={{ fontSize: 12, color: 'var(--gray-muted)', marginTop: 2 }} title="Un carrito con varios productos cuenta como una venta, como en la pantalla Ventas de ML. El monitor de ventas de ML cuenta cada producto.">
+              {ventas.ordenes} contando cada{' '}
+              <span
+                role="button"
+                tabIndex={-1}
+                aria-label="Ventas en polillas"
+                onClick={() => setPolillas((v) => !v)}
+                style={{ cursor: 'default' }}
+              >p</span>roducto de los multiproducto
             </div>
           )}
           {polillas && ventas.ordenes != null && <PolillasGag ventas={ventas.total} productosExtra={ventas.ordenes - ventas.total} />}
