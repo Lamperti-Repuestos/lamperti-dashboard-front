@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiFetch } from './api.js'
 import ImageLightbox from './ImageLightbox.jsx'
+import { escucharUnaVez, extraerComandoFiltro, extraerComandoMarcar, hablar } from './voz.js'
 
 const REFRESH_MS = 3 * 60 * 1000 // se actualiza sola cada 3 minutos
 
@@ -66,6 +67,65 @@ function ItemRow({ item, onToggleChecked, onToggleFaltante, onZoom }) {
   )
 }
 
+// Filtrado y orden de la lista. Fuera del componente porque los comandos de voz
+// necesitan saber qué queda en pantalla ANTES de que se vuelva a dibujar.
+function filtrarLista(data, { typeFilter, hideChecked, onlyChecked, onlyFaltantes, busqueda }) {
+  if (!data) return { items: [], grupos: [] }
+
+  let items = data.items
+  let grupos = data.grupos
+
+  if (typeFilter !== 'all') {
+    items = items.filter((it) => it[typeFilter] > 0)
+    grupos = grupos.filter((g) => g.tipo === typeFilter)
+  }
+
+  if (onlyChecked) {
+    items = items.filter((it) => it.checked)
+    grupos = grupos
+      .map((g) => ({ ...g, productos: g.productos.filter((p) => p.checked) }))
+      .filter((g) => g.productos.length > 0)
+  } else if (hideChecked) {
+    items = items.filter((it) => !it.checked)
+    grupos = grupos.filter((g) => g.productos.some((p) => !p.checked))
+  }
+
+  if (onlyFaltantes) {
+    items = items.filter((it) => it.faltante)
+    grupos = grupos.filter((g) => g.productos.some((p) => p.faltante))
+  }
+
+  // buscador: cada palabra tiene que aparecer en título, SKU, ID de publicación o comprador
+  const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const palabras = norm(busqueda).split(/\s+/).filter(Boolean)
+  if (palabras.length > 0) {
+    const textoProd = (p) => norm(`${p.title} ${p.sku} ${p.item_id}`)
+    // o todo junto sin espacios: el dictado separa "juan gomez" y el usuario es "JUANGOMEZ"
+    const junto = palabras.join('')
+    const cumple = (txt) => palabras.every((w) => txt.includes(w)) || txt.replace(/\s+/g, '').includes(junto)
+    items = items.filter((it) => cumple(`${textoProd(it)} ${norm((it.ventas || []).map((v) => v.comprador).join(' '))}`))
+    grupos = grupos.filter((g) => cumple(`${norm(g.comprador)} ${g.productos.map(textoProd).join(' ')}`))
+  }
+
+  return { items, grupos }
+}
+
+// Mezclamos grupos e items sueltos en una sola lista, ordenada por lo
+// último vendido primero - lo ya separado se hunde al final. Así, al
+// entrar, arriba de todo siempre está lo más nuevo, sea multiproducto
+// o no.
+function ordenarEntradas(filtrado) {
+  const entradas = [
+    ...filtrado.grupos.map((g) => ({ tipo: 'grupo', data: g, completado: g.completado, fecha: g.fecha_iso })),
+    ...filtrado.items.map((it) => ({ tipo: 'item', data: it, completado: it.checked, fecha: it.ultima_venta })),
+  ]
+  entradas.sort((a, b) => {
+    if (a.completado !== b.completado) return a.completado ? 1 : -1
+    return new Date(b.fecha) - new Date(a.fecha)
+  })
+  return entradas
+}
+
 export default function PickingListView({ onUnauthorized }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -78,6 +138,8 @@ export default function PickingListView({ onUnauthorized }) {
   const [onlyFaltantes, setOnlyFaltantes] = useState(false)
   const [mostrarCortes, setMostrarCortes] = useState(false)
   const [busqueda, setBusqueda] = useState('')
+  const [escuchando, setEscuchando] = useState(false)
+  const [avisoVoz, setAvisoVoz] = useState(null)
   const [mostrarDiagnostico, setMostrarDiagnostico] = useState(false)
 
   const estadoFiltro = onlyChecked ? 'separados' : hideChecked ? 'pendientes' : 'todos'
@@ -199,70 +261,60 @@ export default function PickingListView({ onUnauthorized }) {
     }).catch(() => patchItem(item.estado_id, item.period_key, { faltante: !newFaltante }))
   }
 
-  const filtered = useMemo(() => {
-    if (!data) return { items: [], grupos: [] }
+  const filtered = useMemo(
+    () => filtrarLista(data, { typeFilter, hideChecked, onlyChecked, onlyFaltantes, busqueda }),
+    [data, typeFilter, hideChecked, onlyChecked, onlyFaltantes, busqueda],
+  )
+  const entradasOrdenadas = useMemo(() => ordenarEntradas(filtered), [filtered])
 
-    let items = data.items
-    let grupos = data.grupos
+  // Lo que todavía falta separar de una tarjeta (un producto suelto o un multiproducto)
+  const pendientesDe = (entrada) => {
+    if (entrada.tipo === 'grupo') return entrada.data.productos.filter((p) => !p.checked)
+    return entrada.data.checked ? [] : [entrada.data]
+  }
+  const nombreDe = (entrada) => (entrada.tipo === 'grupo' ? `el pedido de ${entrada.data.comprador}` : entrada.data.title)
 
-    if (typeFilter !== 'all') {
-      items = items.filter((it) => it[typeFilter] > 0)
-      grupos = grupos.filter((g) => g.tipo === typeFilter)
+  const marcarPorVoz = (textoBusqueda, indice) => {
+    const visibles = ordenarEntradas(filtrarLista(data, { typeFilter, hideChecked, onlyChecked, onlyFaltantes, busqueda: textoBusqueda }))
+    if (indice === 'todos') {
+      const pendientes = visibles.flatMap(pendientesDe)
+      if (visibles.length === 0) return hablar(`No encontré ningún producto para "${textoBusqueda}"`)
+      if (pendientes.length === 0) return hablar('Ya estaban todos marcados')
+      pendientes.forEach((p) => toggleChecked(p))
+      return hablar(`Marqué ${pendientes.length} producto${pendientes.length === 1 ? '' : 's'}`)
     }
+    const entrada = visibles[indice]
+    if (!entrada) return hablar(`No encontré ningún producto en esa posición para "${textoBusqueda}"`)
+    const pendientes = pendientesDe(entrada)
+    if (pendientes.length === 0) return hablar(`${nombreDe(entrada)} ya estaba marcado`)
+    pendientes.forEach((p) => toggleChecked(p))
+    return hablar(`Marqué: ${nombreDe(entrada)}`)
+  }
 
-    if (onlyChecked) {
-      items = items.filter((it) => it.checked)
-      grupos = grupos
-        .map((g) => ({ ...g, productos: g.productos.filter((p) => p.checked) }))
-        .filter((g) => g.productos.length > 0)
-    } else if (hideChecked) {
-      items = items.filter((it) => !it.checked)
-      grupos = grupos.filter((g) => g.productos.some((p) => !p.checked))
-    }
-
-    if (onlyFaltantes) {
-      items = items.filter((it) => it.faltante)
-      grupos = grupos.filter((g) => g.productos.some((p) => p.faltante))
-    }
-
-    // buscador: cada palabra tiene que aparecer en título, SKU, ID de publicación o comprador
-    const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    const palabras = norm(busqueda).split(/\s+/).filter(Boolean)
-    if (palabras.length > 0) {
-      const textoProd = (p) => norm(`${p.title} ${p.sku} ${p.item_id}`)
-      const cumple = (txt) => palabras.every((w) => txt.includes(w))
-      items = items.filter((it) => cumple(`${textoProd(it)} ${norm((it.ventas || []).map((v) => v.comprador).join(' '))}`))
-      grupos = grupos.filter((g) => cumple(`${norm(g.comprador)} ${g.productos.map(textoProd).join(' ')}`))
-    }
-
-    return { items, grupos }
-  }, [data, typeFilter, hideChecked, onlyChecked, onlyFaltantes, busqueda])
-
-  // Mezclamos grupos e items sueltos en una sola lista, ordenada por lo
-  // último vendido primero - lo ya separado se hunde al final. Así, al
-  // entrar, arriba de todo siempre está lo más nuevo, sea multiproducto
-  // o no.
-  const entradasOrdenadas = useMemo(() => {
-    const entradas = [
-      ...filtered.grupos.map((g) => ({
-        tipo: 'grupo',
-        data: g,
-        completado: g.completado,
-        fecha: g.fecha_iso,
-      })),
-      ...filtered.items.map((it) => ({
-        tipo: 'item',
-        data: it,
-        completado: it.checked,
-        fecha: it.ultima_venta,
-      })),
-    ]
-    entradas.sort((a, b) => {
-      if (a.completado !== b.completado) return a.completado ? 1 : -1
-      return new Date(b.fecha) - new Date(a.fecha)
+  const buscarPorVoz = () => {
+    setAvisoVoz(null)
+    const ok = escucharUnaVez({
+      onEscuchando: setEscuchando,
+      onTexto: (texto) => {
+        const filtro = extraerComandoFiltro(texto, ['colecta', 'flex', 'acordar'])
+        if (filtro) {
+          setTypeFilter({ todos: 'all', colecta: 'cross_docking', flex: 'self_service', acordar: 'acordar' }[filtro])
+          setBusqueda('')
+          hablar(filtro === 'todos' ? 'Mostrando todos' : `Mostrando ${filtro}`)
+          return
+        }
+        const comando = extraerComandoMarcar(texto)
+        if (!comando) {
+          setBusqueda(texto)
+          return
+        }
+        const textoBusqueda = comando.busqueda || busqueda
+        setBusqueda(textoBusqueda)
+        marcarPorVoz(textoBusqueda, comando.indice)
+      },
     })
-    return entradas
-  }, [filtered])
+    if (!ok) setAvisoVoz('Este navegador no tiene reconocimiento de voz (probá con Chrome).')
+  }
 
   const pendingCount = data
     ? data.items.filter((it) => !it.checked).length +
@@ -298,6 +350,15 @@ export default function PickingListView({ onUnauthorized }) {
               style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: 'var(--gray-muted)' }}>✕</button>
           )}
         </div>
+        <button
+          type="button"
+          className={`sort-btn ${escuchando ? 'toggle-on-red' : ''}`}
+          onClick={buscarPorVoz}
+          disabled={escuchando}
+          title='Buscar por voz. También: "traer flex", "marcar", "marcar segundo", "marcar todos"'
+        >
+          {escuchando ? '🔴 Escuchando...' : '🎤 Voz'}
+        </button>
         <button className="sort-btn" onClick={() => setMostrarCortes((v) => !v)}>
           ⚙ Cortes {mostrarCortes ? '▲' : '▼'}
         </button>
@@ -381,6 +442,8 @@ export default function PickingListView({ onUnauthorized }) {
           </button>
         </div>
       </div>
+
+      {avisoVoz && <div className="error-state" role="alert">{avisoVoz}</div>}
 
       {mostrarDiagnostico && data?.debug && (
         <div className="scan-result" style={{ display: 'block' }}>

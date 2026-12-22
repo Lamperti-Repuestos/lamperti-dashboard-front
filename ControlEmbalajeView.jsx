@@ -4,6 +4,7 @@ import ImageLightbox from './ImageLightbox.jsx'
 import EtiquetasView from './EtiquetasView.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
 import AlertModal from './AlertModal.jsx'
+import { escucharUnaVez, extraerComandoFiltro, extraerComandoMarcar, hablar } from './voz.js'
 
 export default function ControlEmbalajeView({ onUnauthorized }) {
   const [items, setItems] = useState([])
@@ -216,83 +217,32 @@ export default function ControlEmbalajeView({ onUnauthorized }) {
   }
 
   const buscarPorVoz = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SpeechRecognition) {
-      setAviso('Este navegador no tiene reconocimiento de voz (probá con Chrome).')
-      return
-    }
-    const recognition = new SpeechRecognition()
-    recognition.lang = 'es-AR'
-    recognition.interimResults = false
-    recognition.maxAlternatives = 1
-
-    recognition.onstart = () => setEscuchando(true)
-    recognition.onend = () => setEscuchando(false)
-    recognition.onerror = () => setEscuchando(false)
-    recognition.onresult = (event) => {
-      const texto = event.results[0][0].transcript
-
-      const filtro = extraerComandoFiltro(texto)
-      if (filtro) {
-        setFiltroTipo(filtro)
-        setQuery('')
-        hablar(filtro === 'todos' ? 'Mostrando todos' : `Mostrando ${filtro}`)
-        return
-      }
-
-      const comando = extraerComandoMarcar(texto)
-      if (comando) {
-        const textoBusqueda = comando.busqueda || query
-        setQuery(textoBusqueda)
-        if (comando.indice === 'todos') {
-          ejecutarMarcadoTodos(textoBusqueda)
-        } else {
-          ejecutarMarcado(textoBusqueda, comando.indice)
+    const ok = escucharUnaVez({
+      onEscuchando: setEscuchando,
+      onTexto: (texto) => {
+        const filtro = extraerComandoFiltro(texto)
+        if (filtro) {
+          setFiltroTipo(filtro)
+          setQuery('')
+          hablar(filtro === 'todos' ? 'Mostrando todos' : `Mostrando ${filtro}`)
+          return
         }
-      } else {
-        setQuery(texto)
-      }
-    }
 
-    recognition.start()
-  }
-
-  // Reconoce frases como "mangueras gol marcarlo", "marcar segundo",
-  // "marcar el tres", "juan gomez marcar todos" - separa la búsqueda (si
-  // hay) del comando.
-  // Reconoce "traer colecta" / "traer flex" / "traer todos" - cambia el
-  // filtro de tipo de envío por voz, para después poder decir "marcar
-  // todos" sobre lo que quedó filtrado.
-  const extraerComandoFiltro = (textoOriginal) => {
-    const texto = textoOriginal.toLowerCase().trim()
-    if (/^(traer|mostrar)\s+colecta$/.test(texto)) return 'colecta'
-    if (/^(traer|mostrar)\s+flex$/.test(texto)) return 'flex'
-    if (/^(traer|mostrar)\s+todos?$/.test(texto)) return 'todos'
-    return null
-  }
-
-  const extraerComandoMarcar = (textoOriginal) => {
-    const texto = textoOriginal.toLowerCase().trim()
-    const patrones = [
-      { patron: /\s*marca(r)?(los)?\s+todos?$/, indice: 'todos' },
-      { patron: /\s*marca(r)?(lo)?\s*(el\s+)?(primero|uno)?$/, indice: 0 },
-      { patron: /\s*marca(r)?\s+(el\s+)?(segundo|dos)$/, indice: 1 },
-      { patron: /\s*marca(r)?\s+(el\s+)?(tercero|tres)$/, indice: 2 },
-    ]
-    for (const { patron, indice } of patrones) {
-      const m = texto.match(patron)
-      if (m && m.index !== undefined) {
-        return { busqueda: texto.slice(0, m.index).trim(), indice }
-      }
-    }
-    return null
-  }
-
-  const hablar = (texto) => {
-    if (!window.speechSynthesis) return
-    const utter = new SpeechSynthesisUtterance(texto)
-    utter.lang = 'es-AR'
-    window.speechSynthesis.speak(utter)
+        const comando = extraerComandoMarcar(texto)
+        if (comando) {
+          const textoBusqueda = comando.busqueda || query
+          setQuery(textoBusqueda)
+          if (comando.indice === 'todos') {
+            ejecutarMarcadoTodos(textoBusqueda)
+          } else {
+            ejecutarMarcado(textoBusqueda, comando.indice)
+          }
+        } else {
+          setQuery(texto)
+        }
+      },
+    })
+    if (!ok) setAviso('Este navegador no tiene reconocimiento de voz (probá con Chrome).')
   }
 
   // Misma lógica de filtrado que usa la lista en pantalla, pero
