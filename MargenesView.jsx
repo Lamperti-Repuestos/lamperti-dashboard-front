@@ -281,6 +281,55 @@ function ListaVentas({ desde, hasta, filtro, setFiltro, version, onUnauthorized 
   )
 }
 
+// Compara tres ventas conocidas contra ML antes de empezar a sumar el envío al margen.
+function ControlEnvios({ onUnauthorized }) {
+  const [casos, setCasos] = useState(null)
+  const [cargando, setCargando] = useState(false)
+  const [error, setError] = useState(null)
+  const [copiado, setCopiado] = useState(false)
+
+  const comparar = () => {
+    setCargando(true)
+    setError(null)
+    setCopiado(false)
+    leerJson('/margenes/control-envios', onUnauthorized)
+      .then((d) => setCasos(d.casos))
+      .catch((e) => setError(e.message))
+      .finally(() => setCargando(false))
+  }
+  const copiar = () => navigator.clipboard.writeText(JSON.stringify(casos, null, 1)).then(() => setCopiado(true)).catch(() => setError('No se pudo copiar.'))
+
+  return (
+    <details>
+      <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Control de envíos (en prueba)</summary>
+      <div className="controls" style={{ padding: '10px 0' }}>
+        <button className="sort-btn" onClick={comparar} disabled={cargando}>{cargando ? 'Comparando…' : 'Comparar con ML'}</button>
+        {casos && <button className="sort-btn" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar datos'}</button>}
+      </div>
+      {error && <div className="error-state">Error: {error}</div>}
+      {casos && (
+        <div className="hist-tabla-wrap">
+          <table className="hist-tabla mg-tabla">
+            <thead><tr><th>Venta</th><th className="num">Envío en ML</th><th className="num">Envío calculado</th><th className="num">Total en ML</th><th className="num">Total calculado</th><th>Resultado</th></tr></thead>
+            <tbody>
+              {casos.map((c) => (
+                <tr key={c.venta}>
+                  <td>{c.caso}<div className="mg-sku mono">{c.venta}</div>{c.error && <div style={{ color: 'var(--alerta)' }}>{c.error}</div>}</td>
+                  <td className="num">{pesosExactos(c.envio_ml)}</td>
+                  <td className="num">{pesosExactos(c.envio_calculado)}</td>
+                  <td className="num">{pesosExactos(c.total_ml)}</td>
+                  <td className="num">{pesosExactos(c.total_calculado)}</td>
+                  <td><span className={`hist-chip ${c.ok ? 'fc' : 'nc'}`}>{c.ok ? 'Coincide' : 'No coincide'}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  )
+}
+
 function VentasMargenes({ onUnauthorized }) {
   const [periodo, setPeriodo] = useState('7')
   const [[desde, hasta], setRango] = useState(() => PERIODOS.find((p) => p.id === '7').rango())
@@ -409,6 +458,8 @@ function VentasMargenes({ onUnauthorized }) {
               {data.falta_codigo.length === 0 && <div className="empty-state">No falta ningún código en estas fechas.</div>}
             </>
           )}
+          <p className="mg-nota">El envío todavía no está incluido: las ventas con envío gratis dejan menos de lo que figura.</p>
+          <ControlEnvios onUnauthorized={onUnauthorized} />
         </>
       )}
     </div>
