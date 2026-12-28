@@ -14,6 +14,7 @@ import MetricasView from './MetricasView.jsx'
 import PublicidadView from './PublicidadView.jsx'
 import VentasFullView from './VentasFullView.jsx'
 import CostosView from './CostosView.jsx'
+import PreciosProveedorView from './PreciosProveedorView.jsx'
 import MargenesView from './MargenesView.jsx'
 import ResumenView from './ResumenView.jsx'
 import TutorialView from './TutorialView.jsx'
@@ -33,7 +34,7 @@ import GagSancor, { gagSancorVigente } from './GagSancor.jsx'
 import { getAuthHeader, clearAuthHeader, apiFetch } from './api.js'
 import logo70 from './logo-70.webp'
 
-const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'historicofacturas', 'historicoproductos', 'experiencia']
+const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'preciosproveedor', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'historicofacturas', 'historicoproductos', 'experiencia']
 
 const GRUPOS = [
   {
@@ -45,6 +46,7 @@ const GRUPOS = [
       { id: 'altarapida', label: 'Alta rápida (celular)' },
       { id: 'publicador', label: 'Publicador masivo' },
       { id: 'precioadicional', label: 'Precio adicional' },
+      { id: 'preciosproveedor', label: 'Precios desactualizados' },
       { id: 'stock', label: 'Stock' },
       { id: 'full', label: 'Gestión Full' },
       { id: 'pedidos', label: 'Envío Full' },
@@ -291,6 +293,7 @@ export default function App() {
         {view === 'altarapida' && <AltaRapidaView onUnauthorized={handleUnauthorized} />}
         {view === 'publicador' && <PublicadorView onUnauthorized={handleUnauthorized} />}
         {view === 'precioadicional' && <PrecioAdicionalView onUnauthorized={handleUnauthorized} />}
+        {view === 'preciosproveedor' && <PreciosProveedorView onUnauthorized={handleUnauthorized} />}
         {view === 'stock' && <StockView onUnauthorized={handleUnauthorized} />}
         {view === 'full' && <FullView onUnauthorized={handleUnauthorized} />}
         {view === 'pedidos' && <PedidosFullView onUnauthorized={handleUnauthorized} />}

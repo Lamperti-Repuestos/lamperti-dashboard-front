@@ -79,6 +79,27 @@ function FichaContabilium({ onUnauthorized, inp }) {
 
 const plataExacta = (n) => Number(n).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
 
+function TablaCampos({ campos, encabezado = 'Mandé' }) {
+  const ver = (v) => (v === null || v === '' || v === undefined ? 'vacío' : String(v))
+  return (
+    <div className="hist-tabla-wrap">
+      <table className="hist-tabla">
+        <thead><tr><th>Campo</th><th>{encabezado}</th><th>Quedó guardado</th><th>Resultado</th></tr></thead>
+        <tbody>
+          {campos.map((c) => (
+            <tr key={c.campo}>
+              <td>{c.nombre}</td>
+              <td style={{ wordBreak: 'break-all' }}>{ver(c.enviado)}</td>
+              <td style={{ wordBreak: 'break-all' }}>{ver(c.guardado)}</td>
+              <td><span className={`hist-chip ${c.ok ? 'fc' : 'nc'}`}>{c.ok ? 'Bien' : 'Se perdió'}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 // Crea UN producto de prueba en Contabilium y muestra qué campos quedaron guardados.
 function PruebaAlta({ onUnauthorized, simulacion }) {
   const [confirmando, setConfirmando] = useState(false)
@@ -109,7 +130,7 @@ function PruebaAlta({ onUnauthorized, simulacion }) {
     <details style={{ marginTop: 12 }}>
       <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Probar alta en Contabilium (un producto)</summary>
       <p style={{ fontSize: 14 }}>
-        Crea <strong>PRUEBA-MIGUELITO</strong> sin stock, con imagen, proveedor Expoyer y observaciones, y revisa qué quedó guardado.
+        Crea <strong>PRUEBA-MIGUELITO</strong> sin stock, con imagen, proveedor Expoyer y observaciones. Después le cambia el precio y revisa si se perdió algo.
         {simulacion ? ' Contabilium está en modo simulación: no se va a crear nada.' : ' Se crea en tu cuenta real: después borralo desde Contabilium.'}
       </p>
       {!confirmando && <button className="sort-btn" onClick={() => setConfirmando(true)} disabled={cargando}>{cargando ? 'Probando…' : 'Probar alta'}</button>}
@@ -123,21 +144,14 @@ function PruebaAlta({ onUnauthorized, simulacion }) {
       {error && <div role="alert" style={{ color: 'var(--alerta)', marginTop: 8 }}>{error}</div>}
       {resultado?.simulado && <p>Simulación: no se creó nada. Falta poner CONTABILIUM_DRY_RUN en false para probar de verdad.</p>}
       {resultado && !resultado.simulado && (
-        <div className="hist-tabla-wrap" style={{ marginTop: 10 }}>
-          <table className="hist-tabla">
-            <thead><tr><th>Campo</th><th>Mandé</th><th>Quedó guardado</th><th>Resultado</th></tr></thead>
-            <tbody>
-              {resultado.campos.map((c) => (
-                <tr key={c.campo}>
-                  <td>{c.nombre}</td>
-                  <td style={{ wordBreak: 'break-all' }}>{String(c.enviado ?? '—')}</td>
-                  <td style={{ wordBreak: 'break-all' }}>{c.guardado === null || c.guardado === '' || c.guardado === undefined ? 'vacío' : String(c.guardado)}</td>
-                  <td><span className={`hist-chip ${c.ok ? 'fc' : 'nc'}`}>{c.ok ? 'Guardó' : 'No guardó'}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <h3 style={{ margin: '14px 0 6px', fontSize: 15 }}>1. Al crearlo</h3>
+          <TablaCampos campos={resultado.campos} />
+          <h3 style={{ margin: '14px 0 6px', fontSize: 15 }}>2. Al cambiarle el precio</h3>
+          {resultado.cambio_precio?.error
+            ? <div role="alert" style={{ color: 'var(--alerta)' }}>No se pudo cambiar (HTTP {resultado.cambio_precio.http}): {resultado.cambio_precio.error}</div>
+            : <TablaCampos campos={resultado.cambio_precio?.campos || []} encabezado="Tenía que quedar" />}
+        </>
       )}
     </details>
   )

@@ -10,6 +10,7 @@
 export const FUENTES = {
   dia: { url: '/resumen-dia', cadaMs: 300000 },
   experiencia: { url: '/ml/experiencia/resumen', cadaMs: 120000 },
+  precios: { url: '/precios-proveedor/resumen', cadaMs: 600000 },
 }
 
 // Secciones, en el orden en que se muestran. Una sección sin alertas visibles no aparece.
@@ -17,6 +18,7 @@ export const GRUPOS = [
   { id: 'operacion', titulo: 'Operación del día' },
   { id: 'postventa', titulo: 'Postventa' },
   { id: 'publicaciones', titulo: 'Publicaciones' },
+  { id: 'precios', titulo: 'Precios' },
 ]
 
 // Gravedad: define color y orden dentro de la sección (la más grave primero).
@@ -97,6 +99,27 @@ export const ALERTAS = [
     gravedad: 'critica',
     visible: (d) => d.revisadas > 0,
     destino: 'experiencia',
+  },
+  {
+    id: 'precios-viejos',
+    grupo: 'precios',
+    fuente: 'precios',
+    titulo: 'Productos con precio viejo en Contabilium',
+    valor: (d) => d.viejos,
+    gravedad: 'critica',
+    detalle: () => 'contra el precio de hoy en Expoyer',
+    visible: (d) => !!d.revisado_en,
+    destino: 'preciosproveedor',
+  },
+  {
+    id: 'combos-pieza-aumento',
+    grupo: 'precios',
+    fuente: 'precios',
+    titulo: 'Combos con una pieza que aumentó',
+    valor: (d) => d.combos,
+    gravedad: 'atencion',
+    visible: (d) => !!d.revisado_en,
+    destino: 'preciosproveedor',
   },
 ]
 
