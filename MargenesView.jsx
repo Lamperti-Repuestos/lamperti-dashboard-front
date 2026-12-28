@@ -121,6 +121,7 @@ function FilaVenta({ v }) {
           <div>Precio: <span className="mono">{pesosExactos(v.precio)}</span></div>
           <div>− Cargo por vender (con costo fijo): <span className="mono">{pesosExactos(v.cargo_por_vender)}</span></div>
           <div>− Impuestos: <span className="mono">{v.impuestos == null ? 'no se pudo leer' : pesosExactos(v.impuestos)}</span></div>
+          <div>{v.envio < 0 ? '−' : '+'} {v.envio_concepto || 'Envío'}{v.envio_parte > 0 && v.envio_parte < 0.999 ? ' (su parte del carrito)' : ''}: <span className="mono">{v.envio == null ? 'todavía sin leer' : pesosExactos(Math.abs(v.envio))}</span></div>
           <div><strong>= Total ML: <span className="mono">{pesosExactos(v.total_ml)}</span></strong></div>
           {items.map((i, k) => (
             <div key={k}>
@@ -131,6 +132,7 @@ function FilaVenta({ v }) {
               {i.costo_con_iva != null && <FuenteCosto i={i} />}
             </div>
           ))}
+          {v.es_flex && <div>− Mensajería Flex: <span className="mono">{v.mensajeria ? pesosExactos(v.mensajeria) : 'falta cargar una planilla'}</span>{v.mensajeria_estimada && <span style={{ color: 'var(--atencion)' }}> estimado, falta la planilla de esa semana</span>}</div>}
           {v.margen != null && <div><strong>= Margen: <span className="mono">{pesosExactos(v.margen)}</span> ({v.margen_pct}% del precio)</strong></div>}
           {errorOrden && <div style={{ color: 'var(--alerta)' }}>{errorOrden}</div>}
         </div>
@@ -281,55 +283,6 @@ function ListaVentas({ desde, hasta, filtro, setFiltro, version, onUnauthorized 
   )
 }
 
-// Compara tres ventas conocidas contra ML antes de empezar a sumar el envío al margen.
-function ControlEnvios({ onUnauthorized }) {
-  const [casos, setCasos] = useState(null)
-  const [cargando, setCargando] = useState(false)
-  const [error, setError] = useState(null)
-  const [copiado, setCopiado] = useState(false)
-
-  const comparar = () => {
-    setCargando(true)
-    setError(null)
-    setCopiado(false)
-    leerJson('/margenes/control-envios', onUnauthorized)
-      .then((d) => setCasos(d.casos))
-      .catch((e) => setError(e.message))
-      .finally(() => setCargando(false))
-  }
-  const copiar = () => navigator.clipboard.writeText(JSON.stringify(casos, null, 1)).then(() => setCopiado(true)).catch(() => setError('No se pudo copiar.'))
-
-  return (
-    <details>
-      <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Control de envíos (en prueba)</summary>
-      <div className="controls" style={{ padding: '10px 0' }}>
-        <button className="sort-btn" onClick={comparar} disabled={cargando}>{cargando ? 'Comparando…' : 'Comparar con ML'}</button>
-        {casos && <button className="sort-btn" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar datos'}</button>}
-      </div>
-      {error && <div className="error-state">Error: {error}</div>}
-      {casos && (
-        <div className="hist-tabla-wrap">
-          <table className="hist-tabla mg-tabla">
-            <thead><tr><th>Venta</th><th className="num">Envío en ML</th><th className="num">Envío calculado</th><th className="num">Total en ML</th><th className="num">Total calculado</th><th>Resultado</th></tr></thead>
-            <tbody>
-              {casos.map((c) => (
-                <tr key={c.venta}>
-                  <td>{c.caso}<div className="mg-sku mono">{c.venta}</div>{c.error && <div style={{ color: 'var(--alerta)' }}>{c.error}</div>}</td>
-                  <td className="num">{pesosExactos(c.envio_ml)}</td>
-                  <td className="num">{pesosExactos(c.envio_calculado)}</td>
-                  <td className="num">{pesosExactos(c.total_ml)}</td>
-                  <td className="num">{pesosExactos(c.total_calculado)}</td>
-                  <td><span className={`hist-chip ${c.ok ? 'fc' : 'nc'}`}>{c.ok ? 'Coincide' : 'No coincide'}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
-  )
-}
-
 function VentasMargenes({ onUnauthorized }) {
   const [periodo, setPeriodo] = useState('7')
   const [[desde, hasta], setRango] = useState(() => PERIODOS.find((p) => p.id === '7').rango())
@@ -405,8 +358,9 @@ function VentasMargenes({ onUnauthorized }) {
               <span className="hist-kpi-sub">{r.margen_pct == null ? 'sin ventas con margen' : `${r.margen_pct}% de lo vendido`}</span>
             </div>
             <div className="hist-kpi"><small>Vendido</small><strong>{pesos(r.facturacion)}</strong><span className="hist-kpi-sub">{r.con_margen} ventas con margen</span></div>
-            <div className="hist-kpi naranja"><small>Cargos de ML e impuestos</small><strong>{pesos(r.facturacion - r.total_ml)}</strong><span className="hist-kpi-sub">{r.facturacion ? `${Math.round((1 - r.total_ml / r.facturacion) * 100)}% de lo vendido` : ''}</span></div>
+            <div className="hist-kpi naranja"><small>Cargos de ML e impuestos</small><strong>{pesos(r.cargos)}</strong><span className="hist-kpi-sub">{r.facturacion ? `${Math.round((r.cargos / r.facturacion) * 100)}% de lo vendido` : ''}</span></div>
             <div className="hist-kpi amarillo"><small>Costo con IVA</small><strong>{pesos(r.costo)}</strong><span className="hist-kpi-sub">de los productos</span></div>
+            <div className="hist-kpi naranja"><small>Envíos</small><strong>{pesos(r.envio_ml - r.mensajeria)}</strong><span className="hist-kpi-sub">ML {pesos(r.envio_ml)} · mensajería {pesos(-r.mensajeria)}</span></div>
             <button type="button" className={`hist-kpi mg-kpi-boton ${r.perdidas ? 'mg-rojo' : 'verde'}`} onClick={() => irAVentas('perdida')}>
               <small>Ventas a pérdida ›</small><strong>{r.perdidas}</strong><span className="hist-kpi-sub">{r.perdidas ? `${pesos(r.monto_perdido)} en total` : 'ninguna'}</span>
             </button>
@@ -418,6 +372,8 @@ function VentasMargenes({ onUnauthorized }) {
           <p className="mg-nota">
             Los números de arriba son de <strong>{r.con_margen} de {r.ventas}</strong> ventas: por ahora solo se conoce el costo de los productos de Expoyer.
             {r.provisorias > 0 && ` Las ${r.provisorias} de los últimos 3 días son provisorias: se vuelven a leer solas y pueden cambiar.`}
+            {r.mensajeria_estimada > 0 && ` En ${r.mensajeria_estimada} ventas Flex la mensajería es estimada, hasta que cargues la planilla de esa semana.`}
+            {r.envio_pendiente > 0 && ` A ${r.envio_pendiente} todavía les falta el costo de envío.`}
             {r.aproximadas > 0 && ` En ${r.aproximadas} el costo es aproximado, porque se leyó días después de la venta.`}
           </p>
           <Cobertura cobertura={data.cobertura} total={r.ventas} />
@@ -458,8 +414,6 @@ function VentasMargenes({ onUnauthorized }) {
               {data.falta_codigo.length === 0 && <div className="empty-state">No falta ningún código en estas fechas.</div>}
             </>
           )}
-          <p className="mg-nota">El envío todavía no está incluido: las ventas con envío gratis dejan menos de lo que figura.</p>
-          <ControlEnvios onUnauthorized={onUnauthorized} />
         </>
       )}
     </div>
@@ -579,6 +533,84 @@ function HistoricoCostos({ onUnauthorized }) {
   )
 }
 
+// Planilla semanal de la mensajería: se controla la factura y queda el costo de cada envío Flex.
+function EnviosFlex({ onUnauthorized }) {
+  const [semanas, setSemanas] = useState(null)
+  const [resultado, setResultado] = useState(null)
+  const [subiendo, setSubiendo] = useState(false)
+  const [error, setError] = useState(null)
+  const input = useRef(null)
+
+  const cargar = () => leerJson('/flex/semanas', onUnauthorized).then((d) => setSemanas(d.semanas)).catch((e) => setError(e.message))
+  useEffect(() => { cargar() }, [])
+
+  const subir = async (e) => {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    setSubiendo(true)
+    setError(null)
+    setResultado(null)
+    try {
+      const fd = new FormData()
+      fd.append('archivo', archivo)
+      const res = await apiFetch('/flex/planilla', { method: 'POST', body: fd }, onUnauthorized)
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.detail || 'Error')
+      setResultado(d)
+      await cargar()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubiendo(false)
+    }
+  }
+
+  const periodo = (p) => p.split(' a ').map((d) => `${d.slice(8)}/${d.slice(5, 7)}`).join(' al ')
+
+  return (
+    <div className="mg">
+      <p className="mg-nota">Subí la planilla que manda la mensajería cada semana. Miguelito controla la factura y descuenta el costo de cada envío del margen de su venta.</p>
+      <div>
+        <button className="scan-btn" onClick={() => input.current?.click()} disabled={subiendo}>{subiendo ? 'Leyendo…' : 'Subir planilla (.xlsx)'}</button>
+        <input ref={input} type="file" accept=".xlsx" onChange={subir} hidden aria-label="Planilla de la mensajería" />
+      </div>
+      {error && <div className="error-state">Error: {error}</div>}
+      {resultado && (
+        <div className="mg-aviso" role="status">
+          <strong>Semana del {periodo(resultado.periodo)}: {resultado.envios} envíos, {pesosExactos(resultado.total)}.</strong>
+          {resultado.avisos.length === 0 ? ' La factura coincide con la lista.' : (
+            <>
+              <div style={{ marginTop: 6 }}>Para revisar ({resultado.avisos.length}):</div>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{resultado.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
+            </>
+          )}
+        </div>
+      )}
+      {semanas?.length > 0 && (
+        <div className="hist-tabla-wrap">
+          <table className="hist-tabla">
+            <thead><tr><th>Semana</th><th className="num">Envíos</th><th className="num">Total</th><th className="num">Promedio</th><th className="num">Sin entregar</th><th>Zonas</th></tr></thead>
+            <tbody>
+              {semanas.map((x) => (
+                <tr key={x.periodo}>
+                  <td>{periodo(x.periodo)}</td>
+                  <td className="num">{x.envios}</td>
+                  <td className="num">{pesosExactos(x.total)}</td>
+                  <td className="num">{pesos(x.total / x.envios)}</td>
+                  <td className="num">{x.no_entregados}</td>
+                  <td>{Object.entries(x.zonas).sort().map(([z, n]) => `${z}: ${n}`).join(' · ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {semanas?.length === 0 && <div className="empty-state">Todavía no hay planillas cargadas.</div>}
+    </div>
+  )
+}
+
 export default function MargenesView({ onUnauthorized }) {
   const [pestania, setPestania] = useState('ventas')
   return (
@@ -586,8 +618,11 @@ export default function MargenesView({ onUnauthorized }) {
       <div className="tabs" style={{ padding: '16px var(--pad) 0' }}>
         <button className={`tab ${pestania === 'ventas' ? 'active' : ''}`} onClick={() => setPestania('ventas')}>Margen por venta</button>
         <button className={`tab ${pestania === 'costos' ? 'active' : ''}`} onClick={() => setPestania('costos')}>Histórico de costos</button>
+        <button className={`tab ${pestania === 'flex' ? 'active' : ''}`} onClick={() => setPestania('flex')}>Envíos Flex</button>
       </div>
-      {pestania === 'ventas' ? <VentasMargenes onUnauthorized={onUnauthorized} /> : <HistoricoCostos onUnauthorized={onUnauthorized} />}
+      {pestania === 'ventas' && <VentasMargenes onUnauthorized={onUnauthorized} />}
+      {pestania === 'costos' && <HistoricoCostos onUnauthorized={onUnauthorized} />}
+      {pestania === 'flex' && <EnviosFlex onUnauthorized={onUnauthorized} />}
     </>
   )
 }
