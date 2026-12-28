@@ -1772,3 +1772,29 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
 .polillas-leyenda { margin-top: 8px; font-size: 14px; color: var(--navy); }
 .polillas-regla { margin-top: 2px; font-size: 11px; color: var(--gray-muted); }
 @media (prefers-reduced-motion: reduce) { .polilla-vuela, .polilla-ala-izq, .polilla-ala-der { animation: none; } }
+
+/* Márgenes */
+.mg { padding: 14px var(--pad) 24px; display: flex; flex-direction: column; gap: 14px; }
+.mg-fecha { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.mg-fecha .search-input { width: 150px; }
+.mg-aviso { padding: 9px 14px; border-radius: var(--radius); border: 1px solid var(--atencion); background: var(--bg-aviso); color: var(--charcoal); font-size: 14px; }
+.mg-principal { flex-grow: 1.6; }
+.mg-principal strong { font-size: 30px; }
+.mg-kpi-boton { font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
+.mg-kpi-boton:hover { filter: brightness(1.08); }
+.hist-kpi.mg-rojo { border-top-color: var(--alerta); }
+.mg-nota { margin: 0; font-size: 14px; color: var(--gray-muted); }
+.mg-nota strong { color: var(--charcoal); }
+.mg-barra { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; }
+.mg-barra span { flex-basis: 0; min-width: 3px; }
+.mg-leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--charcoal); }
+.mg-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.mg-grafico .section-title { margin: 0 0 6px; }
+.mg-secciones { flex-wrap: wrap; }
+.mg-buscar { flex: none; max-width: 380px; }
+.mg-tabla th button { all: unset; cursor: pointer; }
+.mg-tabla th button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.mg-tabla td:first-child { min-width: 220px; }
+.mg-sku { font-size: 12px; color: var(--gray-muted); }
+.mg-mas { align-self: flex-start; }
+.mg-paginas { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 12px 0; font-size: 14px; }

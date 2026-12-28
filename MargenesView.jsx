@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { apiFetch } from './api.js'
 
 // Margen de cada venta de ML = Total que muestra ML (precio − cargo por vender − costo fijo − impuestos)
@@ -139,110 +139,278 @@ function FilaVenta({ v }) {
   )
 }
 
-function VentasMargenes({ onUnauthorized }) {
-  const [desde, setDesde] = useState(hoy())
-  const [hasta, setHasta] = useState(hoy())
-  const [data, setData] = useState(null)
-  const [cargando, setCargando] = useState(false)
-  const [error, setError] = useState(null)
-  const consulta = useRef(0)
+const enDias = (n) => {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return d.toLocaleDateString('en-CA')
+}
+const PERIODOS = [
+  { id: 'hoy', texto: 'Hoy', rango: () => [hoy(), hoy()] },
+  { id: 'ayer', texto: 'Ayer', rango: () => [enDias(1), enDias(1)] },
+  { id: '7', texto: '7 días', rango: () => [enDias(6), hoy()] },
+  { id: 'mes', texto: 'Este mes', rango: () => [`${hoy().slice(0, 8)}01`, hoy()] },
+  { id: '30', texto: '30 días', rango: () => [enDias(29), hoy()] },
+]
+const COBERTURA = [
+  { id: 'ok', texto: 'Con margen', color: 'var(--ok)' },
+  { id: 'proveedor_no_integrado', texto: 'Otro proveedor', color: 'var(--gray-muted)' },
+  { id: 'falta_codigo', texto: 'Falta código', color: 'var(--atencion)' },
+  { id: 'sin_producto', texto: 'No está en Contabilium', color: 'var(--info)' },
+  { id: 'error', texto: 'No se pudo leer', color: 'var(--alerta)' },
+]
+const COLUMNAS_PRODUCTO = [
+  { id: 'titulo', texto: 'Producto' },
+  { id: 'unidades', texto: 'Unidades', num: true },
+  { id: 'facturacion', texto: 'Vendido', num: true },
+  { id: 'costo', texto: 'Costo con IVA', num: true },
+  { id: 'margen_unidad', texto: 'Ganancia c/u', num: true },
+  { id: 'margen', texto: 'Ganancia', num: true },
+  { id: 'margen_pct', texto: 'Margen', num: true },
+]
 
-  // El backend calcula de a tandas: mientras queden pendientes, se vuelve a pedir (lo ya calculado queda guardado).
-  const cargar = () => {
-    const id = ++consulta.current
-    setCargando(true)
-    setError(null)
-    const pedir = () => apiFetch(`/margenes/ventas?desde=${desde}&hasta=${hasta}`, {}, onUnauthorized)
-      .then(async (res) => {
-        const d = await res.json()
-        if (!res.ok) throw new Error(d.detail || 'Error')
-        return d
-      })
-      .then((d) => {
-        if (id !== consulta.current) return
-        setData(d)
-        if (d.pendientes > 0) return pedir()
-        setCargando(false)
-      })
-    pedir().catch((e) => {
-      if (id !== consulta.current) return
-      setError(e.message)
-      setCargando(false)
+async function leerJson(ruta, onUnauthorized) {
+  const res = await apiFetch(ruta, {}, onUnauthorized)
+  const d = await res.json()
+  if (!res.ok) throw new Error(d.detail || 'Error')
+  return d
+}
+
+function Cobertura({ cobertura, total }) {
+  if (!total) return null
+  const conDatos = COBERTURA.filter((c) => cobertura[c.id] > 0)
+  return (
+    <div className="mg-cobertura">
+      <div className="mg-barra" aria-hidden="true">
+        {conDatos.map((c) => <span key={c.id} style={{ flexGrow: cobertura[c.id], background: c.color }} />)}
+      </div>
+      <div className="mg-leyenda">
+        {conDatos.map((c) => (
+          <span key={c.id}><i style={{ background: c.color }} />{c.texto}: <strong>{cobertura[c.id]}</strong> ({Math.round((cobertura[c.id] / total) * 100)}%)</span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function GrillaProductos({ productos }) {
+  const [orden, setOrden] = useState({ id: 'margen', desc: true })
+  const [q, setQ] = useState('')
+  const [todos, setTodos] = useState(false)
+  const palabras = q.toLowerCase().split(/\s+/).filter(Boolean)
+  const filas = productos
+    .filter((p) => palabras.every((w) => `${p.titulo} ${p.sku} ${p.codigo}`.toLowerCase().includes(w)))
+    .sort((x, y) => {
+      const [i, j] = [x[orden.id], y[orden.id]]
+      const r = typeof i === 'string' ? i.localeCompare(j || '') : (i ?? -Infinity) - (j ?? -Infinity)
+      return orden.desc ? -r : r
     })
-  }
-
-  useEffect(cargar, [desde, hasta])
-
-  const r = data?.resumen
+  const visibles = todos ? filas : filas.slice(0, 25)
   return (
     <>
-      <div className="controls" style={{ marginBottom: 12 }}>
-        <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-          Desde
-          <input type="date" className="search-input" style={{ width: 150 }} value={desde} max={hoy()}
-            onChange={(e) => { setDesde(e.target.value); if (e.target.value > hasta) setHasta(e.target.value) }} />
-        </label>
-        <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-          Hasta
-          <input type="date" className="search-input" style={{ width: 150 }} value={hasta} min={desde} max={hoy()}
-            onChange={(e) => setHasta(e.target.value)} />
-        </label>
-        <button className="sort-btn" onClick={cargar} disabled={cargando}>🔄 Actualizar</button>
+      <input className="search-input mg-buscar" placeholder="Buscar producto o código…" aria-label="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="hist-tabla-wrap">
+        <table className="hist-tabla mg-tabla">
+          <thead>
+            <tr>{COLUMNAS_PRODUCTO.map((c) => (
+              <th key={c.id} className={c.num ? 'num' : ''} aria-sort={orden.id === c.id ? (orden.desc ? 'descending' : 'ascending') : 'none'}>
+                <button type="button" onClick={() => setOrden({ id: c.id, desc: orden.id === c.id ? !orden.desc : !!c.num })}>
+                  {c.texto}{orden.id === c.id && (orden.desc ? ' ▼' : ' ▲')}
+                </button>
+              </th>
+            ))}</tr>
+          </thead>
+          <tbody>
+            {visibles.map((p) => (
+              <tr key={p.sku}>
+                <td>{p.titulo}<div className="mg-sku mono">{p.codigo || p.sku}{p.aproximadas > 0 && <span title="Costo leído varios días después de la venta"> · costo aproximado</span>}</div></td>
+                <td className="num">{p.unidades}</td>
+                <td className="num">{pesos(p.facturacion)}</td>
+                <td className="num">{pesos(p.costo)}</td>
+                <td className="num">{pesos(p.margen_unidad)}</td>
+                <td className="num" style={{ fontWeight: 700 }}>{pesos(p.margen)}</td>
+                <td className="num" style={{ fontWeight: 700, color: colorMargen(p.margen_pct) }}>{p.margen_pct == null ? '—' : `${p.margen_pct}%`}</td>
+              </tr>
+            ))}
+            {filas.length === 0 && <tr><td colSpan={COLUMNAS_PRODUCTO.length} style={{ color: 'var(--gray-muted)' }}>No hay productos para mostrar.</td></tr>}
+          </tbody>
+        </table>
       </div>
+      {filas.length > 25 && <button className="sort-btn mg-mas" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver los ${filas.length} productos`}</button>}
+    </>
+  )
+}
 
-      {error && <div className="error-state">Error: {error}</div>}
-      {cargando && (
-        <div className="loading-state">
-          Calculando márgenes…{data?.pendientes > 0 && ` (faltan ${data.pendientes} ventas)`}
-        </div>
-      )}
+function ListaVentas({ desde, hasta, filtro, setFiltro, version, onUnauthorized }) {
+  const [q, setQ] = useState('')
+  const [buscado, setBuscado] = useState('')
+  const [pagina, setPagina] = useState(1)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const pedido = useRef(0)
 
-      {r && (
-        <div className="summary">
-          <div className="summary-item">
-            <div className="value mono">{r.con_margen}/{r.ventas}</div>
-            <div className="label">Ventas con margen</div>
-          </div>
-          <div className="summary-item">
-            <div className="value mono">{pesos(r.facturacion)}</div>
-            <div className="label">Precio de venta</div>
-          </div>
-          <div className="summary-item">
-            <div className="value mono">{pesos(r.total_ml)}</div>
-            <div className="label">Total ML</div>
-          </div>
-          <div className="summary-item">
-            <div className="value mono">{pesos(r.costo)}</div>
-            <div className="label">Costo con IVA</div>
-          </div>
-          <div className="summary-item">
-            <div className="value mono" style={{ color: colorMargen(r.margen_pct) }}>{pesos(r.margen)}</div>
-            <div className="label">Margen{r.margen_pct != null && ` (${r.margen_pct}%)`}</div>
-          </div>
-        </div>
-      )}
+  useEffect(() => { const t = setTimeout(() => setBuscado(q), 300); return () => clearTimeout(t) }, [q])
+  useEffect(() => setPagina(1), [desde, hasta, filtro, buscado])
+  useEffect(() => {
+    const id = ++pedido.current
+    leerJson(`/margenes/lista?desde=${desde}&hasta=${hasta}&filtro=${filtro}&pagina=${pagina}&q=${encodeURIComponent(buscado)}`, onUnauthorized)
+      .then((d) => { if (id === pedido.current) { setData(d); setError(null) } })
+      .catch((e) => { if (id === pedido.current) setError(e.message) })
+  }, [desde, hasta, filtro, buscado, pagina, version])
 
-      {data?.falta_codigo?.length > 0 && (
-        <div className="list" style={{ flex: 'none', paddingBottom: 16 }}>
-          <h2 className="section-title" style={{ margin: '0 0 6px 12px' }}>Falta código de proveedor ({data.falta_codigo.length})</h2>
-          <p style={{ fontSize: 12, color: 'var(--gray-muted)', margin: '0 0 8px 12px' }}>
-            Se guarda en el campo Código de proveedor de Contabilium (y Expoyer como proveedor si no tenía ninguno).
-            {data.contabilium_simulado && ' ⚠️ Modo de prueba: no se va a guardar nada.'}
-          </p>
-          {data.falta_codigo.map((f) => (
-            <FilaFaltaCodigo key={f.sku || f.titulo} fila={f} onGuardado={cargar} onUnauthorized={onUnauthorized} />
+  return (
+    <>
+      <div className="controls" style={{ padding: '0 0 10px' }}>
+        <input className="search-input" style={{ flex: '1 1 220px' }} placeholder="Buscar por producto, código o n.º de venta…" aria-label="Buscar venta" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="tabs">
+          {[['todas', 'Todas'], ['perdida', 'A pérdida'], ['bajo', 'Margen bajo'], ['sin_margen', 'Sin margen']].map(([id, texto]) => (
+            <button key={id} className={`tab ${filtro === id ? 'active' : ''}`} onClick={() => setFiltro(id)}>{texto}</button>
           ))}
         </div>
-      )}
-
-      {data && (
-        <div className="list">
-          <h2 className="section-title" style={{ margin: '0 0 6px 12px' }}>Ventas ({data.ventas.length})</h2>
-          {data.ventas.map((v) => <FilaVenta key={v.order_id} v={v} />)}
-          {data.ventas.length === 0 && !cargando && <div className="empty-state">Sin ventas pagadas en estas fechas.</div>}
+      </div>
+      {error && <div className="error-state">Error: {error}</div>}
+      {data?.ventas.map((v) => <FilaVenta key={v.order_id} v={v} />)}
+      {data?.total === 0 && <div className="empty-state">No hay ventas con este filtro.</div>}
+      {data?.paginas > 1 && (
+        <div className="mg-paginas">
+          <button className="sort-btn" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+          <span>Página {data.pagina} de {data.paginas} · {data.total} ventas</span>
+          <button className="sort-btn" disabled={pagina >= data.paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button>
         </div>
       )}
     </>
+  )
+}
+
+function VentasMargenes({ onUnauthorized }) {
+  const [periodo, setPeriodo] = useState('7')
+  const [[desde, hasta], setRango] = useState(() => PERIODOS.find((p) => p.id === '7').rango())
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [seccion, setSeccion] = useState('productos')
+  const [filtro, setFiltro] = useState('todas')
+  const [version, setVersion] = useState(0)
+  const consulta = useRef(0)
+  const timer = useRef(null)
+
+  // El servidor responde al instante con lo guardado y completa el resto por su cuenta: mientras tanto se refresca solo.
+  const cargar = (forzar = false) => {
+    const id = ++consulta.current
+    clearTimeout(timer.current)
+    setError(null)
+    const pedir = (f) => leerJson(`/margenes/tablero?desde=${desde}&hasta=${hasta}${f ? '&forzar=true' : ''}`, onUnauthorized)
+      .then((d) => {
+        if (id !== consulta.current) return
+        setData(d)
+        setVersion((n) => n + 1)
+        if (d.completando) timer.current = setTimeout(() => pedir(false), 5000)
+      })
+      .catch((e) => { if (id === consulta.current) setError(e.message) })
+    pedir(forzar)
+  }
+
+  useEffect(() => {
+    if (!desde || !hasta) return undefined
+    cargar()
+    return () => { consulta.current++; clearTimeout(timer.current) }
+  }, [desde, hasta])
+
+  const elegirFecha = (d, h) => { setPeriodo(null); setRango([d, h]) }
+  const irAVentas = (f) => { setFiltro(f); setSeccion('ventas') }
+
+  const vigente = data && data.desde === desde && data.hasta === hasta
+  const r = vigente ? data.resumen : null
+  const b = data?.barrido
+  const avance = b?.corriendo && b.desde === desde && b.hasta === hasta && b.dias_total > 0 ? b : null
+
+  return (
+    <div className="mg">
+      <div className="controls" style={{ padding: 0 }}>
+        <div className="tabs">
+          {PERIODOS.map((p) => <button key={p.id} className={`tab ${periodo === p.id ? 'active' : ''}`} onClick={() => { setPeriodo(p.id); setRango(p.rango()) }}>{p.texto}</button>)}
+        </div>
+        <label className="mg-fecha">Desde
+          <input type="date" className="search-input" value={desde} max={hoy()} onChange={(e) => e.target.value && elegirFecha(e.target.value, e.target.value > hasta ? e.target.value : hasta)} />
+        </label>
+        <label className="mg-fecha">Hasta
+          <input type="date" className="search-input" value={hasta} min={desde} max={hoy()} onChange={(e) => e.target.value && elegirFecha(desde, e.target.value)} />
+        </label>
+        <button className="sort-btn" onClick={() => cargar(true)} disabled={!!data?.completando}>🔄 Actualizar</button>
+      </div>
+
+      {error && <div className="error-state">Error: {error}</div>}
+      {!r && !error && <div className="loading-state">Cargando…</div>}
+
+      {r && (
+        <>
+          {data.completando && (
+            <div className="mg-aviso" role="status">
+              Completando ventas en segundo plano{avance ? `: ${avance.dias_hechos} de ${avance.dias_total} días` : ''}. Los números se actualizan solos.
+            </div>
+          )}
+          {b?.error && !data.completando && <div className="mg-aviso" role="status">{b.error} Tocá Actualizar para reintentar.</div>}
+
+          <div className="hist-kpis">
+            <div className="hist-kpi verde mg-principal">
+              <small>Ganancia</small>
+              <strong style={r.margen < 0 ? { color: "var(--alerta)" } : undefined}>{pesos(r.margen)}</strong>
+              <span className="hist-kpi-sub">{r.margen_pct == null ? 'sin ventas con margen' : `${r.margen_pct}% de lo vendido`}</span>
+            </div>
+            <div className="hist-kpi"><small>Vendido</small><strong>{pesos(r.facturacion)}</strong><span className="hist-kpi-sub">{r.con_margen} ventas con margen</span></div>
+            <div className="hist-kpi naranja"><small>Cargos de ML e impuestos</small><strong>{pesos(r.facturacion - r.total_ml)}</strong><span className="hist-kpi-sub">{r.facturacion ? `${Math.round((1 - r.total_ml / r.facturacion) * 100)}% de lo vendido` : ''}</span></div>
+            <div className="hist-kpi amarillo"><small>Costo con IVA</small><strong>{pesos(r.costo)}</strong><span className="hist-kpi-sub">de los productos</span></div>
+            <button type="button" className={`hist-kpi mg-kpi-boton ${r.perdidas ? 'mg-rojo' : 'verde'}`} onClick={() => irAVentas('perdida')}>
+              <small>Ventas a pérdida ›</small><strong>{r.perdidas}</strong><span className="hist-kpi-sub">{r.perdidas ? `${pesos(r.monto_perdido)} en total` : 'ninguna'}</span>
+            </button>
+            <button type="button" className="hist-kpi naranja mg-kpi-boton" onClick={() => irAVentas('bajo')}>
+              <small>Margen bajo ›</small><strong>{r.bajas}</strong><span className="hist-kpi-sub">menos del 10%</span>
+            </button>
+          </div>
+
+          <p className="mg-nota">
+            Los números de arriba son de <strong>{r.con_margen} de {r.ventas}</strong> ventas: por ahora solo se conoce el costo de los productos de Expoyer.
+            {r.aproximadas > 0 && ` En ${r.aproximadas} el costo es aproximado, porque se leyó días después de la venta.`}
+          </p>
+          <Cobertura cobertura={data.cobertura} total={r.ventas} />
+
+          {data.dias.length > 1 && (
+            <div className="mg-grafico">
+              <h2 className="section-title">Ganancia por día</h2>
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={data.dias} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--gray-line)" vertical={false} />
+                  <XAxis dataKey="dia" tickFormatter={(d) => `${d.slice(8)}/${d.slice(5, 7)}`} tick={{ fontSize: 12, fill: 'var(--gray-muted)' }} />
+                  <YAxis tickFormatter={(n) => (Math.abs(n) >= 1000 ? `${Math.round(n / 1000)} mil` : n)} tick={{ fontSize: 12, fill: 'var(--gray-muted)' }} width={60} />
+                  <Tooltip cursor={{ fill: 'var(--gray-line)', opacity: 0.4 }} contentStyle={{ background: 'var(--card-bg)', border: '1px solid var(--gray-line)', color: 'var(--charcoal)' }}
+                    itemStyle={{ color: 'var(--charcoal)' }} labelFormatter={(d) => `${d.slice(8)}/${d.slice(5, 7)}`}
+                    formatter={(n, _k, p) => [`${pesos(n)} (${p.payload.margen_pct}%) en ${p.payload.ventas} ventas`, 'Ganancia']} />
+                  <Bar dataKey="margen" fill="var(--info)" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          <div className="tabs mg-secciones">
+            <button className={`tab ${seccion === 'productos' ? 'active' : ''}`} onClick={() => setSeccion('productos')}>Por producto ({data.productos.length})</button>
+            <button className={`tab ${seccion === 'ventas' ? 'active' : ''}`} onClick={() => irAVentas('todas')}>Venta por venta ({r.ventas})</button>
+            <button className={`tab ${seccion === 'codigos' ? 'active' : ''}`} onClick={() => setSeccion('codigos')}>Falta código ({data.falta_codigo.length})</button>
+          </div>
+
+          {seccion === 'productos' && <GrillaProductos productos={data.productos} />}
+          {seccion === 'ventas' && <ListaVentas desde={desde} hasta={hasta} filtro={filtro} setFiltro={setFiltro} version={version} onUnauthorized={onUnauthorized} />}
+          {seccion === 'codigos' && (
+            <>
+              <p className="mg-nota">
+                Productos sin código de Expoyer: al cargarlo, sus ventas pasan a tener margen.
+                {data.contabilium_simulado && ' Modo de prueba: no se va a guardar nada.'}
+              </p>
+              <div className="mg-aviso">⚠ Antes de cargar varios, probá con uno y revisá en Contabilium que no se le haya borrado el proveedor: la documentación avisa que puede pasar.</div>
+              {data.falta_codigo.map((f) => <FilaFaltaCodigo key={f.sku || f.titulo} fila={f} onGuardado={() => cargar()} onUnauthorized={onUnauthorized} />)}
+              {data.falta_codigo.length === 0 && <div className="empty-state">No falta ningún código en estas fechas.</div>}
+            </>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 
