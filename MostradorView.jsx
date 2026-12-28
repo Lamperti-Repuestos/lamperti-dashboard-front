@@ -140,6 +140,7 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
             {config.condiciones.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
+        {config.condiciones.length === 0 && <div className="error-state">Contabilium no devolvió las condiciones de venta. Cerrá esta ventana y recargá la página en un minuto.</div>}
         <Buscador onElegir={(p) => elegir(p)} onUnauthorized={onUnauthorized} />
         {items.length === 0 && sugeridos?.justos.length > 0 && (
           <div>
