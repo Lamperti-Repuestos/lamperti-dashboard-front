@@ -3,70 +3,17 @@ import { apiFetch } from './api.js'
 import Modal from './Modal.jsx'
 import PdfVisor from './PdfVisor.jsx'
 import ProbarConexiones from './ProbarConexiones.jsx'
-import { escucharUnaVez } from './voz.js'
+import { GENERICO, Buscador, Renglones, enviar, pedir, pesos, sumarProducto } from './mostradorComun.jsx'
+import { NotasVenta, PreguntaPedidos } from './NotasVenta.jsx'
+import { centavos, repartir } from './repartir.js'
 
 // Cobros del posnet (Clover) para facturar con un toque en Contabilium.
-const pesos = (n) => (n == null ? '—' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 }).format(n))
 const hoy = () => new Date().toLocaleDateString('en-CA')
 const ESTADOS = {
   pendiente: ['Pendiente', 'nd'], emitiendo: ['Emitiendo…', 'nd'], facturada: ['Facturada', 'ok'], a_mano: ['Hecha en Contabilium', 'ok'],
   descartada: ['No se factura', 'nada'], anulado: ['Anulado en el posnet', 'nada'], revisar: ['Verificar', 'nc'],
 }
-const centavos = (texto) => Math.round((Number(String(texto).replace(',', '.')) || 0) * 100)
 
-async function pedir(ruta, opciones, onUnauthorized) {
-  const res = await apiFetch(ruta, opciones, onUnauthorized)
-  const d = await res.json()
-  if (!res.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Revisá los datos: hay un campo vacío o mal escrito.')
-  return d
-}
-const enviar = (cuerpo) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo || {}) })
-
-function Buscador({ onElegir, onManual, falta, onUnauthorized }) {
-  const [q, setQ] = useState('')
-  const [lista, setLista] = useState(null)
-  const [error, setError] = useState(null)
-  const [escuchando, setEscuchando] = useState(false)
-  useEffect(() => {
-    setLista(null)
-    if (q.trim().length < 3) return undefined
-    let vigente = true
-    const t = setTimeout(() => pedir(`/mostrador/productos?q=${encodeURIComponent(q.trim())}`, {}, onUnauthorized)
-      .then((d) => { if (vigente) { setLista(d.productos); setError(null) } }).catch((e) => vigente && setError(e.message)), 400)
-    return () => { vigente = false; clearTimeout(t) }
-  }, [q])
-  const hablar = () => {
-    if (!escucharUnaVez({ onTexto: (t) => setQ(t.replace(/[.,]+$/, '')), onEscuchando: setEscuchando })) setError('Este navegador no tiene reconocimiento de voz (probá con Chrome).')
-  }
-  return (
-    <div>
-      <div className="mo-fila">
-        <input className="search-input" placeholder="¿Qué vendiste? Código o nombre" aria-label="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' || !lista) return
-            if (lista.length > 0) onElegir(lista[0])
-            else onManual(q.trim())
-            setQ('')
-          }} />
-        <button type="button" className="sort-btn" onClick={hablar} aria-label="Buscar por voz">{escuchando ? '🔴' : '🎤'}</button>
-      </div>
-      {error && <div className="error-state">Error: {error}</div>}
-      {lista?.length === 0 && <p className="mg-nota">«{q.trim()}» no está en Contabilium. Podés agregarlo igual:</p>}
-      {lista?.map((p) => (
-        <button key={p.id} type="button" className="sort-btn mo-opcion" onClick={() => { onElegir(p); setQ('') }}>
-          <span>{p.nombre} <span className="mg-sku mono">{p.codigo}</span></span><span className="mono">{pesos(p.precio)}</span>
-        </button>
-      ))}
-      {q.trim() && (
-        <button type="button" className="sort-btn mo-opcion" onClick={() => { onManual(q.trim()); setQ('') }}>
-          <span>+ Agregar «{q.trim()}» y poner el precio a mano</span>{falta > 0 && <span className="mono">{pesos(falta / 100)}</span>}
-        </button>
-      )}
-    </div>
-  )
-}
-
-const GENERICO = 'Repuestos'
 const CONDICIONES_IVA = [['CF', 'Consumidor final'], ['RI', 'Responsable inscripto'], ['MO', 'Monotributo'], ['EX', 'Exento']]
 const LETRA = { CF: 'B', EX: 'B', RI: 'A', MO: 'A' }
 
@@ -141,27 +88,23 @@ function SelectorCliente({ valor, onCambiar, onUnauthorized }) {
   )
 }
 
-function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthorized }) {
+function EditorFactura({ cobro, config, emite, notas, notaInicial, onCerrar, onFacturar, onUnauthorized }) {
   const [cliente, setCliente] = useState(null)
   const [observaciones, setObservaciones] = useState('')
   const tipo = !cliente ? null : cliente.final ? 'B' : cliente.nuevo ? LETRA[cliente.nuevo.condicion_iva] : cliente.tipo // la letra la define el cliente
   const [condicion, setCondicion] = useState((cobro.es_debito ? config.debito : config.credito) || '')
-  const [items, setItems] = useState([])
+  const monto = Math.round(cobro.monto * 100)
+  const [nota, setNota] = useState(notaInicial)
+  const [items, setItems] = useState(() => (notaInicial ? repartir(notaInicial.items, monto) : []))
+  const usarNota = (n) => { setNota(n); setItems(n ? repartir(n.items, monto) : []) }
   const [error, setError] = useState(null)
   const [ocupado, setOcupado] = useState(false)
 
-  const cambiar = (i, campo, valor) => setItems(items.map((x, k) => (k === i ? { ...x, [campo]: valor } : x)))
   const [sugeridos, setSugeridos] = useState(null)
   const [cargando, setCargando] = useState(null)
   useEffect(() => { pedir(`/mostrador/cobros/${cobro.id}/sugerencias`, {}, onUnauthorized).then(setSugeridos).catch(() => setSugeridos({ justos: [], frecuentes: [] })) }, [])
 
-  // El producto va antes que el genérico, y el genérico se saca: se vuelve a completar con lo que falte
-  const elegir = (p, cantidad = 1) => setItems((previos) => {
-    const productos = previos.filter((x) => x.concepto !== GENERICO || x.id_concepto)
-    const repetido = productos.findIndex((x) => x.id_concepto === p.id)
-    if (repetido >= 0) return productos.map((x, k) => (k === repetido ? { ...x, cantidad: String((parseInt(x.cantidad, 10) || 0) + cantidad) } : x))
-    return [...productos, { concepto: p.nombre || p.codigo, cantidad: String(cantidad), precio: String(p.precio || ''), iva: p.iva, id_concepto: p.id }]
-  })
+  const elegir = (p, cantidad = 1) => setItems((previos) => sumarProducto(previos, p, cantidad))
   // Algo que no está en Contabilium: arranca con lo que falta cobrar y el precio se corrige en el renglón
   const agregarAMano = (texto) => {
     const productos = items.filter((x) => x.concepto !== GENERICO || x.id_concepto)
@@ -190,7 +133,7 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
     setOcupado(true)
     setError(null)
     try {
-      await onFacturar({ tipo, condicion, observaciones,
+      await onFacturar({ tipo, condicion, observaciones, nota_id: nota?.id ?? null,
         ...(cliente.final ? { consumidor_final: true } : cliente.nuevo ? { cliente_nuevo: cliente.nuevo } : { id_cliente: cliente.id }),
         items: items.map((x) => ({ ...x, cantidad: parseInt(x.cantidad, 10), precio: (centavos(x.precio) / 100).toFixed(2) })) })
     } catch (e) {
@@ -215,6 +158,17 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
           </select>
         </label>
         {config.condiciones.length === 0 && <div className="error-state">Contabilium no devolvió las condiciones de venta. Cerrá esta ventana y recargá la página en un minuto.</div>}
+        {nota ? (
+          <div className="mo-cliente"><div className="mo-fila mo-entre">
+            <span>📝 Productos de la notita {nota.titulo && <strong>«{nota.titulo}»</strong>}{nota.suma !== monto && <span className="mg-sku"> · sumaba {pesos(nota.suma / 100)}, repartí la diferencia</span>}</span>
+            <button className="sort-btn" onClick={() => usarNota(null)}>No es esta</button>
+          </div></div>
+        ) : notas.length > 0 && (
+          <select className="search-input" aria-label="Traer de una notita" value="" onChange={(e) => usarNota(notas.find((n) => String(n.id) === e.target.value))}>
+            <option value="">📝 Traer productos de una notita…</option>
+            {notas.map((n) => <option key={n.id} value={n.id}>{pesos(n.total / 100)} · {n.titulo || n.items.map((x) => x.concepto).join(', ').slice(0, 50)}</option>)}
+          </select>
+        )}
         <Buscador onElegir={(p) => elegir(p)} onManual={agregarAMano} falta={falta} onUnauthorized={onUnauthorized} />
         {items.length === 0 && sugeridos?.justos.length > 0 && (
           <div>
@@ -236,15 +190,7 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
             </div>
           </div>
         )}
-        {items.length > 0 && <div className="mo-item mo-titulos"><span>Producto</span><span>Cant.</span><span>Precio c/IVA</span><span /></div>}
-        {items.map((x, i) => (
-          <div key={i} className="mo-item">
-            <input className="search-input" aria-label="Producto" value={x.concepto} onChange={(e) => cambiar(i, 'concepto', e.target.value)} />
-            <input className="search-input" aria-label="Cantidad" inputMode="numeric" value={x.cantidad} onChange={(e) => cambiar(i, 'cantidad', e.target.value.replace(/\D/g, ''))} />
-            <input className="search-input" aria-label="Precio con IVA" inputMode="decimal" value={x.precio} onChange={(e) => cambiar(i, 'precio', e.target.value.replace(/[^\d.,]/g, ''))} />
-            <button className="sort-btn mo-quitar" aria-label="Quitar" onClick={() => setItems(items.filter((_, k) => k !== i))}>✕</button>
-          </div>
-        ))}
+        <Renglones items={items} setItems={setItems} />
         <div className={`mo-falta ${falta === 0 ? 'ok' : ''}`} role="status">
           {falta === 0 ? `Suma justo ${pesos(cobro.monto)}` : falta > 0 ? `Faltan ${pesos(falta / 100)}` : `Te pasaste por ${pesos(-falta / 100)}`}
         </div>
@@ -322,6 +268,10 @@ export default function MostradorView({ onUnauthorized }) {
   const [editando, setEditando] = useState(null)
   const [viendo, setViendo] = useState(null)
   const [emitida, setEmitida] = useState(null)
+  const [notas, setNotas] = useState([])
+  const [preguntar, setPreguntar] = useState(null) // lo vendido, para anotar los pedidos
+  const [stock, setStock] = useState(null)
+  const [version, setVersion] = useState(0)
   const [ocupado, setOcupado] = useState(null)
   const pedido = useRef(0)
 
@@ -343,12 +293,24 @@ export default function MostradorView({ onUnauthorized }) {
   const facturar = async (cobro, factura) => {
     setMensaje(null)
     setEmitida(null)
+    setStock(null)
     try {
       const r = await pedir(`/mostrador/cobros/${cobro.id}/facturar`, enviar(factura), onUnauthorized)
       setMensaje(r.simulado
         ? `Prueba, no se emitió nada. Saldría: Factura ${r.factura.TipoFc.slice(-1)} a ${r.cliente} por ${pesos(cobro.monto)}, condición "${r.factura.CondicionVenta}", observaciones "${r.factura.Observaciones}", productos: ${r.factura.Items.map((x) => `${x.Cantidad} × ${x.Concepto}`).join(", ")}.`
         : `Factura ${r.cobro.numero_factura} emitida.`)
-      if (!r.simulado) setEmitida(r.cobro)
+      if (!r.simulado) {
+        setEmitida(r.cobro)
+        setVersion((v) => v + 1)
+        const vendido = factura.items.filter((x) => x.concepto !== GENERICO)
+        if (vendido.length) setPreguntar(vendido)
+        const codigos = Object.keys(r.stock_antes || {})
+        if (codigos.length) {
+          // Contabilium tarda un momento: se vuelve a mirar el stock para confirmar que la factura lo bajó
+          setTimeout(() => pedir(`/mostrador/stock?codigos=${encodeURIComponent(codigos.join('|'))}`, {}, onUnauthorized)
+            .then((d) => setStock(codigos.map((k) => `${k}: ${r.stock_antes[k]} → ${d.stock[k] ?? '?'}`))).catch(() => {}), 6000)
+        }
+      }
       setEditando(null)
     } finally {
       cargar()
@@ -360,6 +322,11 @@ export default function MostradorView({ onUnauthorized }) {
     pedir(`/mostrador/cobros/${cobro.id}/${ruta}`, enviar(), onUnauthorized).then(cargar).catch((e) => setMensaje(`Error: ${e.message}`)).finally(() => setOcupado(null))
   }
 
+  // Un cobro es de una notita si el total es el mismo (si hay varias iguales, se elige a mano)
+  const notaDe = (c) => {
+    const iguales = notas.filter((n) => n.items.length > 0 && n.total === Math.round(c.monto * 100))
+    return iguales.length === 1 ? iguales[0] : null
+  }
   const r = data?.resumen
   return (
     <div className="mg" style={{ padding: '16px 24px' }}>
@@ -373,6 +340,8 @@ export default function MostradorView({ onUnauthorized }) {
       {data?.aviso && <div className="mg-aviso">{data.aviso}</div>}
       {error && <div className="error-state">Error: {error}</div>}
       {mensaje && <div className={mensaje.startsWith('Error') ? 'error-state' : 'mg-aviso'} role="status">{mensaje}{emitida?.id_comprobante && !mensaje.startsWith('Error') && <> <button className="scan-btn" onClick={() => setViendo(emitida)}>🖨 Imprimir</button></>}</div>}
+      {stock && <div className="mg-aviso">Stock en Contabilium, antes → después: {stock.join(' · ')}</div>}
+      <NotasVenta notas={notas} setNotas={setNotas} version={version} onVendido={setPreguntar} onUnauthorized={onUnauthorized} />
       {!data && !error && <div className="loading-state">Cargando…</div>}
       {r && (
         <div className="hist-kpis">
@@ -400,6 +369,7 @@ export default function MostradorView({ onUnauthorized }) {
                     <span className={`hist-chip ${ESTADOS[c.estado]?.[1] || 'nd'}`}>{ESTADOS[c.estado]?.[0] || c.estado}</span>
                     {c.numero_factura && <span className="mg-sku mono"> {c.tipo_fc?.slice(-1)} {c.numero_factura}</span>}
                     {c.estado === 'facturada' && c.detallada === false && <span className="mg-sku"> · sin detalle</span>}
+                    {c.estado === 'pendiente' && notaDe(c) && <div className="mg-sku">📝 Coincide con la notita {notaDe(c).titulo && `«${notaDe(c).titulo}»`}</div>}
                     {c.nota && <div className="mg-sku">{c.nota}</div>}
                   </td>
                   <td>
@@ -421,7 +391,8 @@ export default function MostradorView({ onUnauthorized }) {
           </table>
         </div>
       )}
-      {editando && config && <EditorFactura cobro={editando} config={config} emite={data?.emite} onCerrar={() => setEditando(null)} onFacturar={(f) => facturar(editando, f)} onUnauthorized={onUnauthorized} />}
+      {editando && config && <EditorFactura cobro={editando} config={config} emite={data?.emite} notas={notas.filter((n) => n.items.length > 0)} notaInicial={notaDe(editando)} onCerrar={() => setEditando(null)} onFacturar={(f) => facturar(editando, f)} onUnauthorized={onUnauthorized} />}
+      {preguntar && <PreguntaPedidos vendido={preguntar} onCerrar={() => { setPreguntar(null); setVersion((v) => v + 1) }} onUnauthorized={onUnauthorized} />}
       {viendo && <VerFactura cobro={viendo} onCerrar={() => setViendo(null)} onUnauthorized={onUnauthorized} />}
       <details>
         <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Conexión con Clover</summary>
