@@ -127,7 +127,7 @@ export function PreguntaPedidos({ vendido, onCerrar, onUnauthorized }) {
   const anotar = async () => {
     setEnviando(true)
     try {
-      await pedir('/mostrador/pedidos', enviar(elegidas.map((f) => ({ sku: f.sku, codigo: f.codigo.trim(), descripcion: f.descripcion, proveedor: f.proveedor.trim(), cantidad: parseInt(f.cantidad, 10) }))), onUnauthorized)
+      await pedir('/mostrador/pedidos', enviar(elegidas.map((f) => ({ sku: f.sku, codigo: f.codigo.trim(), descripcion: f.descripcion, proveedor: f.proveedor.trim(), cantidad: parseInt(f.cantidad, 10), destino: f.destino.trim() }))), onUnauthorized)
       onCerrar()
     } catch (e) {
       setError(e.message)
@@ -159,6 +159,7 @@ export function PreguntaPedidos({ vendido, onCerrar, onUnauthorized }) {
                   ) : <input className="search-input" aria-label={`Proveedor de ${f.descripcion}`} value={f.proveedor} onChange={(e) => cambiar(i, 'proveedor', e.target.value)} />}
                 </label>
                 <label>Código<input className="search-input" aria-label={`Código de ${f.descripcion}`} value={f.codigo} onChange={(e) => cambiar(i, 'codigo', e.target.value)} /></label>
+                <label className="mo-ancho">Observaciones<input className="search-input" aria-label={`Observaciones de ${f.descripcion}`} value={f.destino} onChange={(e) => cambiar(i, 'destino', e.target.value)} /></label>
               </div>
             )}
           </div>
@@ -191,7 +192,7 @@ export function NotasVenta({ notas, setNotas, version, onVendido, onUnauthorized
   }
   const cambio = (n, borrada) => setNotas((previas) => (borrada ? previas.filter((x) => x.id !== borrada) : [n, ...previas.filter((x) => x.id !== n.id)].sort((a, b) => b.id - a.id)))
   const accion = (p, ruta) => pedir(`/mostrador/pedidos/${p.id}/${ruta}`, enviar(), onUnauthorized).then(cargar).catch((e) => setError(e.message))
-  const copiar = () => navigator.clipboard.writeText(pedidos.pedidos.map((p) => `${p.proveedor}\t${p.cantidad}\t${p.codigo}\t${p.descripcion}`).join('\n')).then(() => setCopiado(true)).catch(() => setError('No se pudo copiar.'))
+  const copiar = () => navigator.clipboard.writeText(pedidos.pedidos.map((p) => `${p.proveedor}\t${p.cantidad}\t${p.codigo}\t${p.descripcion}\t${p.destino}`).join('\n')).then(() => setCopiado(true)).catch(() => setError('No se pudo copiar.'))
 
   return (
     <div className="mg">

@@ -1838,3 +1838,4 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
 .mo-escaner { display: grid; gap: 8px; margin-top: 8px; }
 .mo-escaner video { width: 100%; max-height: 240px; object-fit: cover; border-radius: var(--radius); background: #000; }
 .mo-quitar { min-width: 36px; }
+.mo-pedido .mo-ancho { grid-column: 1 / -1; }
