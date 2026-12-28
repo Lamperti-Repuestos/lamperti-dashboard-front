@@ -14,7 +14,7 @@ const ESTADOS = {
   falta_codigo: { texto: 'Falta código de proveedor', clase: 'badge-sin-explicar' },
   proveedor_no_integrado: { texto: 'Proveedor sin integrar', clase: 'badge-acordar' },
   sin_producto: { texto: 'SKU no está en Contabilium', clase: 'badge-acordar' },
-  error: { texto: 'Esperando datos de ML', clase: 'badge-sin-explicar' },
+  error: { texto: 'Esperando datos', clase: 'badge-sin-explicar' },
 }
 
 function colorMargen(pct) {
@@ -61,9 +61,10 @@ function FilaFaltaCodigo({ fila, onGuardado, onUnauthorized }) {
       <div style={{ fontSize: 12, color: 'var(--gray-muted)' }}>
         SKU <span className="mono">{fila.sku || 'sin SKU'}</span>
         {' · '}{fila.proveedor ? `Proveedor: ${fila.proveedor}` : 'Sin proveedor en Contabilium'}
-        {fila.codigo_proveedor && <> · el código cargado (<span className="mono">{fila.codigo_proveedor}</span>) no está en Expoyer</>}
+        {fila.codigo_proveedor && <> · el código cargado (<span className="mono">{fila.codigo_proveedor}</span>) no está en {fila.proveedor || 'Expoyer'}</>}
       </div>
-      {fila.sku && (
+      {fila.proveedor === 'Tecnorep' && <div className="mg-nota">Anotá el código de Tecnorep en Observaciones del producto, en Contabilium. Se vuelve a buscar solo una vez por día.</div>}
+      {fila.sku && fila.proveedor !== 'Tecnorep' && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input
             className="search-input"
@@ -158,7 +159,7 @@ const COBERTURA = [
   { id: 'proveedor_no_integrado', texto: 'Otro proveedor', color: 'var(--gray-muted)' },
   { id: 'falta_codigo', texto: 'Falta código', color: 'var(--atencion)' },
   { id: 'sin_producto', texto: 'No está en Contabilium', color: 'var(--info)' },
-  { id: 'error', texto: 'Esperando datos de ML', color: 'var(--alerta)' },
+  { id: 'error', texto: 'Esperando datos', color: 'var(--alerta)' },
 ]
 const COLUMNAS_PRODUCTO = [
   { id: 'titulo', texto: 'Producto' },
@@ -283,6 +284,52 @@ function ListaVentas({ desde, hasta, filtro, setFiltro, version, onUnauthorized 
   )
 }
 
+// Prueba Tecnorep, Cromosol y Clover. Solo lee.
+function ProbarConexiones({ onUnauthorized }) {
+  const [codigo, setCodigo] = useState('21153')
+  const [resultado, setResultado] = useState(null)
+  const [probando, setProbando] = useState(false)
+  const [error, setError] = useState(null)
+  const [copiado, setCopiado] = useState(false)
+
+  const probar = () => {
+    setProbando(true)
+    setError(null)
+    setCopiado(false)
+    leerJson(`/conexiones/probar?codigo_tecnorep=${encodeURIComponent(codigo.trim())}`, onUnauthorized)
+      .then(setResultado)
+      .catch((e) => setError(e.message))
+      .finally(() => setProbando(false))
+  }
+  const copiar = () => navigator.clipboard.writeText(JSON.stringify(resultado, null, 1)).then(() => setCopiado(true)).catch(() => setError('No se pudo copiar.'))
+
+  return (
+    <div className="mg">
+      <p className="mg-nota">Prueba si Miguelito puede entrar a cada una. Solo mira: no compra, no cobra y no cambia nada.</p>
+      <div className="controls" style={{ padding: 0 }}>
+        <label className="mg-fecha">Código de Tecnorep
+          <input className="search-input" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+        </label>
+        <button className="scan-btn" onClick={probar} disabled={probando || !codigo.trim()}>{probando ? 'Probando…' : 'Probar conexiones'}</button>
+        {resultado && <button className="sort-btn" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar datos'}</button>}
+      </div>
+      {error && <div className="error-state">Error: {error}</div>}
+      {resultado && (
+        <div className="hist-tabla-wrap">
+          <table className="hist-tabla">
+            <thead><tr><th>Conexión</th><th>Estado</th><th>Detalle</th></tr></thead>
+            <tbody>
+              {Object.entries(resultado).map(([nombre, r]) => (
+                <tr key={nombre}><td>{nombre}</td><td><span className={`hist-chip ${r.ok ? 'fc' : 'nc'}`}>{r.ok ? 'Anda' : 'No anda'}</span></td><td style={{ whiteSpace: 'normal' }}>{r.detalle}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function VentasMargenes({ onUnauthorized }) {
   const [periodo, setPeriodo] = useState('7')
   const [[desde, hasta], setRango] = useState(() => PERIODOS.find((p) => p.id === '7').rango())
@@ -370,7 +417,7 @@ function VentasMargenes({ onUnauthorized }) {
           </div>
 
           <p className="mg-nota">
-            Los números de arriba son de <strong>{r.con_margen} de {r.ventas}</strong> ventas: por ahora solo se conoce el costo de los productos de Expoyer.
+            Los números de arriba son de <strong>{r.con_margen} de {r.ventas}</strong> ventas: por ahora solo se conoce el costo de los productos de Expoyer y Tecnorep.
             {r.provisorias > 0 && ` Las ${r.provisorias} de los últimos 3 días son provisorias: se vuelven a leer solas y pueden cambiar.`}
             {r.mensajeria_estimada > 0 && ` En ${r.mensajeria_estimada} ventas Flex la mensajería es estimada, hasta que cargues la planilla de esa semana.`}
             {r.envio_pendiente > 0 && ` A ${r.envio_pendiente} todavía les falta el costo de envío.`}
@@ -619,9 +666,11 @@ export default function MargenesView({ onUnauthorized }) {
         <button className={`tab ${pestania === 'ventas' ? 'active' : ''}`} onClick={() => setPestania('ventas')}>Margen por venta</button>
         <button className={`tab ${pestania === 'costos' ? 'active' : ''}`} onClick={() => setPestania('costos')}>Histórico de costos</button>
         <button className={`tab ${pestania === 'flex' ? 'active' : ''}`} onClick={() => setPestania('flex')}>Envíos Flex</button>
+        <button className={`tab ${pestania === 'conexiones' ? 'active' : ''}`} onClick={() => setPestania('conexiones')}>Conexiones</button>
       </div>
       {pestania === 'ventas' && <VentasMargenes onUnauthorized={onUnauthorized} />}
       {pestania === 'costos' && <HistoricoCostos onUnauthorized={onUnauthorized} />}
+      {pestania === 'conexiones' && <ProbarConexiones onUnauthorized={onUnauthorized} />}
       {pestania === 'flex' && <EnviosFlex onUnauthorized={onUnauthorized} />}
     </>
   )
