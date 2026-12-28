@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from './api.js'
 import Modal from './Modal.jsx'
+import PdfVisor from './PdfVisor.jsx'
 import ProbarConexiones from './ProbarConexiones.jsx'
 import { escucharUnaVez } from './voz.js'
 
@@ -203,6 +204,55 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
   )
 }
 
+// Vista previa de la factura (el PDF de Contabilium), para imprimirla o descargarla
+function VerFactura({ cobro, onCerrar, onUnauthorized }) {
+  const [pdf, setPdf] = useState(null) // { bytes, url }
+  const [error, setError] = useState(null)
+  const [intento, setIntento] = useState(0)
+  const marco = useRef(null)
+  useEffect(() => {
+    let vigente = true
+    let url = null
+    setError(null)
+    ;(async () => {
+      try {
+        const res = await apiFetch(`/facturacion/comprobantes/${cobro.id_comprobante}/pdf`, {}, onUnauthorized)
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'No se pudo traer la factura.')
+        const bytes = await res.arrayBuffer()
+        if (!vigente) return
+        url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+        setPdf({ bytes, url })
+      } catch (e) {
+        if (vigente) setError(e.message)
+      }
+    })()
+    return () => { vigente = false; if (url) URL.revokeObjectURL(url) }
+  }, [intento])
+  // En el celular no se puede imprimir desde un marco oculto: se abre el PDF y se imprime desde ahí
+  const imprimir = () => {
+    if (window.matchMedia('(pointer: coarse)').matches) { window.open(pdf.url, '_blank'); return }
+    try {
+      marco.current.contentWindow.focus()
+      marco.current.contentWindow.print()
+    } catch {
+      window.open(pdf.url, '_blank')
+    }
+  }
+  return (
+    <Modal titulo={`Factura ${cobro.tipo_fc?.slice(-1) || ''} ${cobro.numero_factura || ''}`} onCerrar={onCerrar} footer={
+      <>
+        {pdf && <a className="sort-btn" style={{ textDecoration: 'none' }} href={pdf.url} download={`factura_${cobro.numero_factura}.pdf`}>Descargar</a>}
+        <button className="scan-btn" onClick={imprimir} disabled={!pdf}>🖨 Imprimir</button>
+      </>
+    }>
+      {!pdf && !error && <div className="loading-state">Trayendo la factura de Contabilium…</div>}
+      {error && <div className="error-state">{error} <button className="sort-btn" onClick={() => setIntento(intento + 1)}>Reintentar</button></div>}
+      {pdf && <div className="mo-pdf"><PdfVisor datos={pdf.bytes} /></div>}
+      {pdf && <iframe ref={marco} src={pdf.url} title="Factura para imprimir" className="mo-marco" />}
+    </Modal>
+  )
+}
+
 export default function MostradorView({ onUnauthorized }) {
   const [dia, setDia] = useState(hoy)
   const [data, setData] = useState(null)
@@ -210,6 +260,8 @@ export default function MostradorView({ onUnauthorized }) {
   const [error, setError] = useState(null)
   const [mensaje, setMensaje] = useState(null)
   const [editando, setEditando] = useState(null)
+  const [viendo, setViendo] = useState(null)
+  const [emitida, setEmitida] = useState(null)
   const [ocupado, setOcupado] = useState(null)
   const pedido = useRef(0)
 
@@ -230,11 +282,13 @@ export default function MostradorView({ onUnauthorized }) {
 
   const facturar = async (cobro, factura) => {
     setMensaje(null)
+    setEmitida(null)
     try {
       const r = await pedir(`/mostrador/cobros/${cobro.id}/facturar`, enviar(factura), onUnauthorized)
       setMensaje(r.simulado
         ? `Prueba, no se emitió nada. Saldría: Factura ${r.factura.TipoFc.slice(-1)} a ${r.cliente} por ${pesos(cobro.monto)}, condición "${r.factura.CondicionVenta}", observaciones "${r.factura.Observaciones}", productos: ${r.factura.Items.map((x) => `${x.Cantidad} × ${x.Concepto}`).join(", ")}.`
         : `Factura ${r.cobro.numero_factura} emitida.`)
+      if (!r.simulado) setEmitida(r.cobro)
       setEditando(null)
     } finally {
       cargar()
@@ -258,7 +312,7 @@ export default function MostradorView({ onUnauthorized }) {
       {data && !data.emite && <div className="mg-aviso"><strong>Modo de prueba:</strong> los cobros son reales, pero no se emite ninguna factura. Seguí haciéndolas en Contabilium.</div>}
       {data?.aviso && <div className="mg-aviso">{data.aviso}</div>}
       {error && <div className="error-state">Error: {error}</div>}
-      {mensaje && <div className={mensaje.startsWith('Error') ? 'error-state' : 'mg-aviso'} role="status">{mensaje}</div>}
+      {mensaje && <div className={mensaje.startsWith('Error') ? 'error-state' : 'mg-aviso'} role="status">{mensaje}{emitida?.id_comprobante && !mensaje.startsWith('Error') && <> <button className="scan-btn" onClick={() => setViendo(emitida)}>🖨 Imprimir</button></>}</div>}
       {!data && !error && <div className="loading-state">Cargando…</div>}
       {r && (
         <div className="hist-kpis">
@@ -298,7 +352,7 @@ export default function MostradorView({ onUnauthorized }) {
                       )}
                       {(c.estado === 'revisar' || c.estado === 'emitiendo') && <button className="scan-btn" disabled={ocupado === c.id} onClick={() => accion(c, 'verificar')}>Verificar</button>}
                       {c.estado === 'descartada' && <button className="sort-btn" onClick={() => accion(c, 'reabrir')}>Deshacer</button>}
-                      {c.url && <a className="sort-btn" href={c.url} target="_blank" rel="noreferrer">Ver / imprimir</a>}
+                      {c.id_comprobante && ['facturada', 'a_mano'].includes(c.estado) && <button className="sort-btn" onClick={() => setViendo(c)}>🖨 Imprimir</button>}
                     </div>
                   </td>
                 </tr>
@@ -308,6 +362,7 @@ export default function MostradorView({ onUnauthorized }) {
         </div>
       )}
       {editando && config && <EditorFactura cobro={editando} config={config} emite={data?.emite} onCerrar={() => setEditando(null)} onFacturar={(f) => facturar(editando, f)} onUnauthorized={onUnauthorized} />}
+      {viendo && <VerFactura cobro={viendo} onCerrar={() => setViendo(null)} onUnauthorized={onUnauthorized} />}
       <details>
         <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Conexión con Clover</summary>
         <ProbarConexiones que="clover" onUnauthorized={onUnauthorized} />
