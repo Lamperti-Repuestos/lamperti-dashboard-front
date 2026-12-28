@@ -185,7 +185,14 @@ export default function CostosView({ onUnauthorized }) {
       </div>
 
       {cargando && <div className="loading-state">Cargando...</div>}
-      {data?.error && <div className="error-state">Error: {data.error}</div>}
+      {data?.error && !cargando && (
+        <div className="error-state">
+          {data.error}
+          <div style={{ marginTop: 12 }}>
+            <button className="sort-btn" onClick={() => fetchCostos(periodoElegido)}>Reintentar</button>
+          </div>
+        </div>
+      )}
 
       {data && !data.error && (
         <>
