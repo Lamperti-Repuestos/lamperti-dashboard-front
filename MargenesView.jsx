@@ -14,7 +14,7 @@ const ESTADOS = {
   falta_codigo: { texto: 'Falta código de proveedor', clase: 'badge-sin-explicar' },
   proveedor_no_integrado: { texto: 'Proveedor sin integrar', clase: 'badge-acordar' },
   sin_producto: { texto: 'SKU no está en Contabilium', clase: 'badge-acordar' },
-  error: { texto: 'No se pudo calcular', clase: 'badge-sin-explicar' },
+  error: { texto: 'Esperando datos de ML', clase: 'badge-sin-explicar' },
 }
 
 function colorMargen(pct) {
@@ -107,7 +107,7 @@ function FilaVenta({ v }) {
   return (
     <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4, cursor: 'pointer' }} onClick={() => setAbierta(!abierta)}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <div className="title-cell">{v.titulo}</div>
+        <div className="title-cell">{v.titulo}{v.provisoria && v.estado === 'ok' && <span className="mg-sku"> · provisoria</span>}</div>
         {v.margen != null && v.estado === 'ok'
           ? <span className="mono" style={{ fontWeight: 700, color: colorMargen(v.margen_pct), whiteSpace: 'nowrap' }}>{pesos(v.margen)} ({v.margen_pct}%)</span>
           : estado && <span className={`badge ${estado.clase}`} style={{ marginTop: 0 }}>{estado.texto}</span>}
@@ -156,7 +156,7 @@ const COBERTURA = [
   { id: 'proveedor_no_integrado', texto: 'Otro proveedor', color: 'var(--gray-muted)' },
   { id: 'falta_codigo', texto: 'Falta código', color: 'var(--atencion)' },
   { id: 'sin_producto', texto: 'No está en Contabilium', color: 'var(--info)' },
-  { id: 'error', texto: 'No se pudo leer', color: 'var(--alerta)' },
+  { id: 'error', texto: 'Esperando datos de ML', color: 'var(--alerta)' },
 ]
 const COLUMNAS_PRODUCTO = [
   { id: 'titulo', texto: 'Producto' },
@@ -368,6 +368,7 @@ function VentasMargenes({ onUnauthorized }) {
 
           <p className="mg-nota">
             Los números de arriba son de <strong>{r.con_margen} de {r.ventas}</strong> ventas: por ahora solo se conoce el costo de los productos de Expoyer.
+            {r.provisorias > 0 && ` Las ${r.provisorias} de los últimos 3 días son provisorias: se vuelven a leer solas y pueden cambiar.`}
             {r.aproximadas > 0 && ` En ${r.aproximadas} el costo es aproximado, porque se leyó días después de la venta.`}
           </p>
           <Cobertura cobertura={data.cobertura} total={r.ventas} />
