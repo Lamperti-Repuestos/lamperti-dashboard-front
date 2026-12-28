@@ -21,7 +21,7 @@ async function pedir(ruta, opciones, onUnauthorized) {
 }
 const enviar = (cuerpo) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo || {}) })
 
-function Buscador({ onElegir, onUnauthorized }) {
+function Buscador({ onElegir, onManual, falta, onUnauthorized }) {
   const [q, setQ] = useState('')
   const [lista, setLista] = useState(null)
   const [error, setError] = useState(null)
@@ -41,16 +41,26 @@ function Buscador({ onElegir, onUnauthorized }) {
     <div>
       <div className="mo-fila">
         <input className="search-input" autoFocus placeholder="¿Qué vendiste? Código o nombre" aria-label="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && lista?.length > 0) { onElegir(lista[0]); setQ('') } }} />
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !lista) return
+            if (lista.length > 0) onElegir(lista[0])
+            else onManual(q.trim())
+            setQ('')
+          }} />
         <button type="button" className="sort-btn" onClick={hablar} aria-label="Buscar por voz">{escuchando ? '🔴' : '🎤'}</button>
       </div>
       {error && <div className="error-state">Error: {error}</div>}
-      {lista?.length === 0 && <p className="mg-nota">No encontré «{q}» en Contabilium.</p>}
+      {lista?.length === 0 && <p className="mg-nota">«{q.trim()}» no está en Contabilium. Podés agregarlo igual:</p>}
       {lista?.map((p) => (
         <button key={p.id} type="button" className="sort-btn mo-opcion" onClick={() => { onElegir(p); setQ('') }}>
           <span>{p.nombre} <span className="mg-sku mono">{p.codigo}</span></span><span className="mono">{pesos(p.precio)}</span>
         </button>
       ))}
+      {q.trim() && (
+        <button type="button" className="sort-btn mo-opcion" onClick={() => { onManual(q.trim()); setQ('') }}>
+          <span>+ Agregar «{q.trim()}» y poner el precio a mano</span>{falta > 0 && <span className="mono">{pesos(falta / 100)}</span>}
+        </button>
+      )}
     </div>
   )
 }
@@ -78,6 +88,12 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
     if (repetido >= 0) return productos.map((x, k) => (k === repetido ? { ...x, cantidad: String((parseInt(x.cantidad, 10) || 0) + cantidad) } : x))
     return [...productos, { concepto: p.nombre || p.codigo, cantidad: String(cantidad), precio: String(p.precio || ''), iva: p.iva, id_concepto: p.id }]
   })
+  // Algo que no está en Contabilium: arranca con lo que falta cobrar y el precio se corrige en el renglón
+  const agregarAMano = (texto) => {
+    const productos = items.filter((x) => x.concepto !== GENERICO || x.id_concepto)
+    const resto = Math.round(cobro.monto * 100) - productos.reduce((t, x) => t + centavos(x.precio) * (parseInt(x.cantidad, 10) || 0), 0)
+    setItems([...productos, { concepto: texto, cantidad: '1', precio: resto > 0 ? String(resto / 100) : '', iva: '21' }])
+  }
   // Las sugerencias traen el código: se busca en Contabilium para vincular el producto (stock) y usar el precio de hoy
   const elegirSugerido = async (x) => {
     setCargando(x.codigo)
@@ -141,7 +157,7 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
           </select>
         </label>
         {config.condiciones.length === 0 && <div className="error-state">Contabilium no devolvió las condiciones de venta. Cerrá esta ventana y recargá la página en un minuto.</div>}
-        <Buscador onElegir={(p) => elegir(p)} onUnauthorized={onUnauthorized} />
+        <Buscador onElegir={(p) => elegir(p)} onManual={agregarAMano} falta={falta} onUnauthorized={onUnauthorized} />
         {items.length === 0 && sugeridos?.justos.length > 0 && (
           <div>
             <p className="mg-nota">¿Fue esto? Da justo {pesos(cobro.monto)}:</p>
@@ -162,12 +178,13 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
             </div>
           </div>
         )}
+        {items.length > 0 && <div className="mo-item mo-titulos"><span>Producto</span><span>Cant.</span><span>Precio c/IVA</span><span /></div>}
         {items.map((x, i) => (
           <div key={i} className="mo-item">
             <input className="search-input" aria-label="Producto" value={x.concepto} onChange={(e) => cambiar(i, 'concepto', e.target.value)} />
             <input className="search-input" aria-label="Cantidad" inputMode="numeric" value={x.cantidad} onChange={(e) => cambiar(i, 'cantidad', e.target.value.replace(/\D/g, ''))} />
             <input className="search-input" aria-label="Precio con IVA" inputMode="decimal" value={x.precio} onChange={(e) => cambiar(i, 'precio', e.target.value.replace(/[^\d.,]/g, ''))} />
-            <button className="sort-btn" aria-label="Quitar" onClick={() => setItems(items.filter((_, k) => k !== i))}>✕</button>
+            <button className="sort-btn mo-quitar" aria-label="Quitar" onClick={() => setItems(items.filter((_, k) => k !== i))}>✕</button>
           </div>
         ))}
         <div className={`mo-falta ${falta === 0 ? 'ok' : ''}`} role="status">
