@@ -77,6 +77,115 @@ function FichaContabilium({ onUnauthorized, inp }) {
   )
 }
 
+const plataExacta = (n) => Number(n).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
+
+// Crea UN producto de prueba en Contabilium y muestra qué campos quedaron guardados.
+function PruebaAlta({ onUnauthorized, simulacion }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [cargando, setCargando] = useState(false)
+  const [resultado, setResultado] = useState(null)
+  const [error, setError] = useState(null)
+
+  const probar = async () => {
+    setConfirmando(false)
+    setCargando(true)
+    setError(null)
+    setResultado(null)
+    try {
+      const res = await apiFetch('/publicador/contabilium/prueba-alta', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      }, onUnauthorized)
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.detail || `Error ${res.status}`)
+      setResultado(d)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  return (
+    <details style={{ marginTop: 12 }}>
+      <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Probar alta en Contabilium (un producto)</summary>
+      <p style={{ fontSize: 14 }}>
+        Crea <strong>PRUEBA-MIGUELITO</strong> sin stock, con imagen, proveedor Expoyer y observaciones, y revisa qué quedó guardado.
+        {simulacion ? ' Contabilium está en modo simulación: no se va a crear nada.' : ' Se crea en tu cuenta real: después borralo desde Contabilium.'}
+      </p>
+      {!confirmando && <button className="sort-btn" onClick={() => setConfirmando(true)} disabled={cargando}>{cargando ? 'Probando…' : 'Probar alta'}</button>}
+      {confirmando && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <strong>¿Crear el producto de prueba?</strong>
+          <button className="scan-btn" onClick={probar}>Sí, crear</button>
+          <button className="revert-btn" onClick={() => setConfirmando(false)}>Cancelar</button>
+        </div>
+      )}
+      {error && <div role="alert" style={{ color: 'var(--alerta)', marginTop: 8 }}>{error}</div>}
+      {resultado?.simulado && <p>Simulación: no se creó nada. Falta poner CONTABILIUM_DRY_RUN en false para probar de verdad.</p>}
+      {resultado && !resultado.simulado && (
+        <div className="hist-tabla-wrap" style={{ marginTop: 10 }}>
+          <table className="hist-tabla">
+            <thead><tr><th>Campo</th><th>Mandé</th><th>Quedó guardado</th><th>Resultado</th></tr></thead>
+            <tbody>
+              {resultado.campos.map((c) => (
+                <tr key={c.campo}>
+                  <td>{c.nombre}</td>
+                  <td style={{ wordBreak: 'break-all' }}>{String(c.enviado ?? '—')}</td>
+                  <td style={{ wordBreak: 'break-all' }}>{c.guardado === null || c.guardado === '' || c.guardado === undefined ? 'vacío' : String(c.guardado)}</td>
+                  <td><span className={`hist-chip ${c.ok ? 'fc' : 'nc'}`}>{c.ok ? 'Guardó' : 'No guardó'}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  )
+}
+
+// Solo lectura: los precios que informa Expoyer de un producto.
+function PreciosExpoyer({ onUnauthorized, inp }) {
+  const [codigo, setCodigo] = useState('')
+  const [datos, setDatos] = useState(null)
+  const [error, setError] = useState(null)
+
+  const buscar = async (e) => {
+    e.preventDefault()
+    setError(null)
+    setDatos(null)
+    try {
+      const res = await apiFetch(`/publicador/expoyer/precios?codigo=${encodeURIComponent(codigo.trim())}`, {}, onUnauthorized)
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.detail || `Error ${res.status}`)
+      setDatos(d)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <details style={{ marginTop: 12 }}>
+      <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Ver precios de Expoyer (solo lectura)</summary>
+      <form onSubmit={buscar} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
+        <input value={codigo} onChange={(e) => setCodigo(e.target.value)} aria-label="Código de Expoyer" placeholder="Ej: 1081571" style={{ ...inp, width: 220 }} />
+        <button className="sort-btn" type="submit" disabled={!codigo.trim()}>Buscar</button>
+      </form>
+      {error && <div role="alert" style={{ color: 'var(--alerta)' }}>{error}</div>}
+      {datos && (
+        <>
+          <p style={{ margin: '0 0 8px' }}><strong>{datos.codigo_comercial}</strong> · {datos.descripcion}</p>
+          <div className="hist-tabla-wrap">
+            <table className="hist-tabla">
+              <thead><tr><th>Precio</th><th className="num">Como viene</th><th className="num">Sumándole IVA</th></tr></thead>
+              <tbody>{datos.precios.map((p) => <tr key={p.campo}><td>{p.campo}</td><td className="num">{plataExacta(p.valor)}</td><td className="num">{plataExacta(p.mas_iva)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </details>
+  )
+}
+
 export default function PublicadorView({ onUnauthorized }) {
   const [status, setStatus] = useState(null)
   const [texto, setTexto] = useState('')
@@ -254,6 +363,8 @@ export default function PublicadorView({ onUnauthorized }) {
         </>
       )}
       <FichaContabilium onUnauthorized={onUnauthorized} inp={inp} />
+      <PreciosExpoyer onUnauthorized={onUnauthorized} inp={inp} />
+      {status && <PruebaAlta onUnauthorized={onUnauthorized} simulacion={status.contabilium_dry_run} />}
     </div>
   )
 }
