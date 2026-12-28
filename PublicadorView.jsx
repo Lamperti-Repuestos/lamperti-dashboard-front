@@ -34,6 +34,49 @@ function parsearTexto(texto) {
     .filter((f) => f.sku)
 }
 
+// Solo lectura: muestra cómo guarda Contabilium productos o combos que ya existen.
+function FichaContabilium({ onUnauthorized, inp }) {
+  const [codigos, setCodigos] = useState('')
+  const [texto, setTexto] = useState('')
+  const [cargando, setCargando] = useState(false)
+  const [copiado, setCopiado] = useState(false)
+
+  const consultar = async (e) => {
+    e.preventDefault()
+    const lista = codigos.split(/[,;\n]/).map((c) => c.trim()).filter(Boolean).slice(0, 4)
+    if (!lista.length) return
+    setCargando(true)
+    setCopiado(false)
+    const salida = []
+    for (const codigo of lista) {
+      try {
+        const res = await apiFetch(`/publicador/contabilium/ficha?codigo=${encodeURIComponent(codigo)}`, {}, onUnauthorized)
+        const d = await res.json()
+        salida.push(res.ok ? d : { codigo, error: d.detail || `Error ${res.status}` })
+      } catch (err) {
+        salida.push({ codigo, error: err.message })
+      }
+    }
+    setTexto(JSON.stringify(salida, null, 2))
+    setCargando(false)
+  }
+
+  const copiar = () => navigator.clipboard.writeText(texto).then(() => setCopiado(true)).catch(() => {})
+
+  return (
+    <details style={{ marginTop: 24 }}>
+      <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Ver cómo guarda Contabilium un producto (solo lectura)</summary>
+      <form onSubmit={consultar} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
+        <input value={codigos} onChange={(e) => setCodigos(e.target.value)} aria-label="Códigos SKU"
+          placeholder="Hasta 4 SKU separados por coma" style={{ ...inp, width: 340, maxWidth: '100%' }} />
+        <button className="sort-btn" type="submit" disabled={cargando || !codigos.trim()}>{cargando ? 'Consultando…' : 'Consultar'}</button>
+        {texto && <button className="sort-btn" type="button" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar todo'}</button>}
+      </form>
+      {texto && <pre style={{ ...inp, maxHeight: 360, overflow: 'auto', fontSize: 12, padding: 10 }}>{texto}</pre>}
+    </details>
+  )
+}
+
 export default function PublicadorView({ onUnauthorized }) {
   const [status, setStatus] = useState(null)
   const [texto, setTexto] = useState('')
@@ -210,6 +253,7 @@ export default function PublicadorView({ onUnauthorized }) {
           </div>
         </>
       )}
+      <FichaContabilium onUnauthorized={onUnauthorized} inp={inp} />
     </div>
   )
 }
