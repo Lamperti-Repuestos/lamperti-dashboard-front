@@ -1824,3 +1824,8 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
 .mo-titulos { font-size: 12px; color: var(--gray-muted); margin-bottom: -8px; }
 .mo-pdf { max-height: 60vh; display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; }
 .mo-marco { position: absolute; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
+.mo-cliente { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--gray-line); border-radius: var(--radius); }
+.mo-cliente .search-input { width: 100%; }
+.mo-cliente .mo-opcion { margin-top: 0; }
+.mo-entre { justify-content: space-between; align-items: center; }
+.mo-obs { display: grid; gap: 6px; font-size: 13px; color: var(--gray-muted); }

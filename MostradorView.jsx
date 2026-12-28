@@ -41,7 +41,7 @@ function Buscador({ onElegir, onManual, falta, onUnauthorized }) {
   return (
     <div>
       <div className="mo-fila">
-        <input className="search-input" autoFocus placeholder="¿Qué vendiste? Código o nombre" aria-label="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)}
+        <input className="search-input" placeholder="¿Qué vendiste? Código o nombre" aria-label="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || !lista) return
             if (lista.length > 0) onElegir(lista[0])
@@ -67,11 +67,84 @@ function Buscador({ onElegir, onManual, falta, onUnauthorized }) {
 }
 
 const GENERICO = 'Repuestos'
+const CONDICIONES_IVA = [['CF', 'Consumidor final'], ['RI', 'Responsable inscripto'], ['MO', 'Monotributo'], ['EX', 'Exento']]
+const LETRA = { CF: 'B', EX: 'B', RI: 'A', MO: 'A' }
+
+// A quién va la factura. valor: null | { final: true } | { id, nombre, tipo, ... } | { nuevo: {...} }
+function SelectorCliente({ valor, onCambiar, onUnauthorized }) {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState(null)
+  const [error, setError] = useState(null)
+  const [buscando, setBuscando] = useState(false)
+  useEffect(() => {
+    setRes(null)
+    setError(null)
+    const digitos = q.replace(/[\s.-]/g, '')
+    // Un documento se busca cuando está completo; un nombre, desde 3 letras
+    if (/^\d+$/.test(digitos) ? ![7, 8, 11].includes(digitos.length) : q.trim().length < 3) return undefined
+    let vigente = true
+    const t = setTimeout(() => {
+      setBuscando(true)
+      pedir(`/mostrador/clientes?q=${encodeURIComponent(q.trim())}`, {}, onUnauthorized)
+        .then((d) => { if (vigente) setRes(d) }).catch((e) => { if (vigente) setError(e.message) }).finally(() => { if (vigente) setBuscando(false) })
+    }, /^\d{7,8}$/.test(digitos) ? 900 : 450)
+    return () => { vigente = false; clearTimeout(t); setBuscando(false) }
+  }, [q])
+
+  if (valor?.nuevo) {
+    const n = valor.nuevo
+    const cambiar = (campo) => (e) => onCambiar({ nuevo: { ...n, [campo]: e.target.value } })
+    return (
+      <div className="mo-cliente">
+        <div className="mo-fila mo-entre"><strong>Cliente nuevo · {n.tipo_doc} {n.nro_doc}</strong><button className="sort-btn" onClick={() => onCambiar(null)}>Cambiar</button></div>
+        <input className="search-input" placeholder="Nombre o razón social" aria-label="Nombre del cliente" value={n.nombre} onChange={cambiar('nombre')} />
+        <input className="search-input" placeholder="Domicilio (opcional)" aria-label="Domicilio" value={n.domicilio} onChange={cambiar('domicilio')} />
+        {n.tipo_doc === 'CUIT' && (
+          <select className="search-input" aria-label="Condición de IVA" value={n.condicion_iva} onChange={cambiar('condicion_iva')}>
+            <option value="">Condición de IVA…</option>
+            {CONDICIONES_IVA.map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
+          </select>
+        )}
+        <p className="mg-nota">Se guarda como cliente en Contabilium cuando emitas.</p>
+      </div>
+    )
+  }
+  if (valor) {
+    return (
+      <div className="mo-cliente">
+        <div className="mo-fila mo-entre">
+          <span><strong>{valor.final ? 'Consumidor final' : valor.nombre}</strong>{!valor.final && <span className="mg-sku"> {valor.tipo_doc} {valor.nro_doc}</span>}</span>
+          <button className="sort-btn" onClick={() => onCambiar(null)}>Cambiar</button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="mo-cliente">
+      <strong>¿A quién va la factura?</strong>
+      <button type="button" className="sort-btn mo-opcion" onClick={() => onCambiar({ final: true })}><span>Consumidor final, sin datos</span><span>B</span></button>
+      <input className="search-input" placeholder="O buscá: nombre, DNI o CUIT" aria-label="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} />
+      {buscando && <p className="mg-nota">Buscando…</p>}
+      {error && <div className="error-state">{error}</div>}
+      {res?.clientes.map((c) => (
+        <button key={c.id} type="button" className="sort-btn mo-opcion" disabled={!c.tipo} onClick={() => onCambiar(c)}>
+          <span>{c.nombre} <span className="mg-sku">{c.tipo_doc} {c.nro_doc}</span></span><span>{c.tipo || 'sin condición de IVA'}</span>
+        </button>
+      ))}
+      {res && !res.nuevo && res.clientes.length === 0 && <p className="mg-nota">No hay ningún cliente con ese nombre. Para cargar uno nuevo, escribí su DNI o CUIT.</p>}
+      {res?.nuevo && (
+        <button type="button" className="sort-btn mo-opcion" onClick={() => onCambiar({ nuevo: res.nuevo })}>
+          <span>+ Cliente nuevo: {res.nuevo.nombre || `${res.nuevo.tipo_doc} ${res.nuevo.nro_doc}`}</span>
+        </button>
+      )}
+    </div>
+  )
+}
 
 function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthorized }) {
-  const [tipo, setTipo] = useState('B')
-  const [cuit, setCuit] = useState('')
   const [cliente, setCliente] = useState(null)
+  const [observaciones, setObservaciones] = useState('')
+  const tipo = !cliente ? null : cliente.final ? 'B' : cliente.nuevo ? LETRA[cliente.nuevo.condicion_iva] : cliente.tipo // la letra la define el cliente
   const [condicion, setCondicion] = useState((cobro.es_debito ? config.debito : config.credito) || '')
   const [items, setItems] = useState([])
   const [error, setError] = useState(null)
@@ -111,19 +184,15 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
     }
   }
   const falta = Math.round(cobro.monto * 100) - items.reduce((s, x) => s + centavos(x.precio) * (parseInt(x.cantidad, 10) || 0), 0)
-  const buscarCliente = () => {
-    setError(null)
-    setCliente(null)
-    pedir(`/mostrador/cliente?cuit=${encodeURIComponent(cuit)}`, {}, onUnauthorized)
-      .then((c) => { setCliente(c); if (c.tipo) setTipo(c.tipo) }).catch((e) => setError(e.message))
-  }
   const generica = items.length > 0 && items.every((x) => x.concepto === GENERICO && !x.id_concepto)
-  const listo = falta === 0 && items.length > 0 && condicion && (tipo === 'B' || cliente) && items.every((x) => x.concepto.trim() && centavos(x.precio) > 0)
+  const listo = falta === 0 && items.length > 0 && condicion && tipo && (!cliente.nuevo || cliente.nuevo.nombre.trim().length > 1) && items.every((x) => x.concepto.trim() && centavos(x.precio) > 0)
   const facturar = async () => {
     setOcupado(true)
     setError(null)
     try {
-      await onFacturar({ tipo, cuit: cliente ? cuit : null, condicion, items: items.map((x) => ({ ...x, cantidad: parseInt(x.cantidad, 10), precio: (centavos(x.precio) / 100).toFixed(2) })) })
+      await onFacturar({ tipo, condicion, observaciones,
+        ...(cliente.final ? { consumidor_final: true } : cliente.nuevo ? { cliente_nuevo: cliente.nuevo } : { id_cliente: cliente.id }),
+        items: items.map((x) => ({ ...x, cantidad: parseInt(x.cantidad, 10), precio: (centavos(x.precio) / 100).toFixed(2) })) })
     } catch (e) {
       setError(e.message)
       setOcupado(false)
@@ -134,23 +203,11 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
     <Modal titulo={`${pesos(cobro.monto)} · ${cobro.tarjeta} ${cobro.numero}`} onCerrar={ocupado ? () => {} : onCerrar} footer={
       <>
         <button className="sort-btn" onClick={onCerrar} disabled={ocupado}>Cancelar</button>
-        <button className="scan-btn" onClick={facturar} disabled={!listo || ocupado}>{ocupado ? 'Enviando…' : `${emite ? 'Emitir' : 'Probar'} Factura ${tipo}`}</button>
+        <button className="scan-btn" onClick={facturar} disabled={!listo || ocupado}>{ocupado ? 'Enviando…' : `${emite ? 'Emitir' : 'Probar'} Factura${tipo ? ` ${tipo}` : ''}`}</button>
       </>
     }>
       <div className="mo-editor">
-        <div className="tabs">
-          <button className={`tab ${tipo === 'B' ? 'active' : ''}`} onClick={() => { setTipo('B'); setCliente(null) }}>Factura B</button>
-          <button className={`tab ${tipo === 'A' ? 'active' : ''}`} onClick={() => setTipo('A')}>Factura A</button>
-        </div>
-        {tipo === 'A' || cliente ? (
-          <div>
-            <div className="mo-fila">
-              <input className="search-input" placeholder="CUIT del cliente" aria-label="CUIT" inputMode="numeric" value={cuit} onChange={(e) => { setCuit(e.target.value); setCliente(null) }} onKeyDown={(e) => e.key === 'Enter' && buscarCliente()} />
-              <button className="sort-btn" onClick={buscarCliente} disabled={cuit.replace(/\D/g, '').length !== 11}>Buscar</button>
-            </div>
-            {cliente && <p className="mg-nota">Cliente: <strong>{cliente.nombre}</strong> ({cliente.condicion_iva || 'sin condición de IVA cargada'})</p>}
-          </div>
-        ) : <p className="mg-nota">A consumidor final.</p>}
+        <SelectorCliente valor={cliente} onCambiar={setCliente} onUnauthorized={onUnauthorized} />
         <label className="mg-fecha">Condición de venta
           <select className="search-input" value={condicion} onChange={(e) => setCondicion(e.target.value)}>
             <option value="">Elegir…</option>
@@ -197,6 +254,9 @@ function EditorFactura({ cobro, config, emite, onCerrar, onFacturar, onUnauthori
             {items.length ? `Completar los ${pesos(falta / 100)} que faltan con «${GENERICO}»` : `Seguir sin detallar («${GENERICO}» × 1)`}
           </button>
         )}
+        <label className="mo-obs">Observaciones: <span className="mono">{cobro.tarjeta} {cobro.numero}</span>
+          <input className="search-input" placeholder="Agregar algo más (patente, referencia…)" aria-label="Observaciones" maxLength={200} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+        </label>
         {generica && <p className="mg-nota">Sin detalle: no descuenta stock ni queda registrado qué se vendió.</p>}
         {error && <div className="error-state">{error}</div>}
       </div>
