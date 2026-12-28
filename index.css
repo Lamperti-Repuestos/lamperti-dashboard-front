@@ -1817,3 +1817,6 @@ button.alerta-tarjeta:hover { filter: brightness(1.08); }
   .mo-tabla tbody td { display: block; padding: 0; border: 0; width: auto; }
   .mo-tabla tbody td:nth-child(5), .mo-tabla tbody td:last-child { flex-basis: 100%; }
 }
+.mo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.mo-justo { border-color: var(--ok); }
+.mo-generico { background: none; border: 0; padding: 4px 0; color: var(--gray-muted); text-decoration: underline; font-size: 13px; text-align: left; cursor: pointer; }
