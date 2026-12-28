@@ -1,3 +1,4 @@
+import ProbarConexiones from './ProbarConexiones.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { apiFetch } from './api.js'
@@ -281,52 +282,6 @@ function ListaVentas({ desde, hasta, filtro, setFiltro, version, onUnauthorized 
         </div>
       )}
     </>
-  )
-}
-
-// Prueba Tecnorep, Cromosol y Clover. Solo lee.
-function ProbarConexiones({ onUnauthorized }) {
-  const [codigo, setCodigo] = useState('21153')
-  const [resultado, setResultado] = useState(null)
-  const [probando, setProbando] = useState(false)
-  const [error, setError] = useState(null)
-  const [copiado, setCopiado] = useState(false)
-
-  const probar = () => {
-    setProbando(true)
-    setError(null)
-    setCopiado(false)
-    leerJson(`/conexiones/probar?codigo_tecnorep=${encodeURIComponent(codigo.trim())}`, onUnauthorized)
-      .then(setResultado)
-      .catch((e) => setError(e.message))
-      .finally(() => setProbando(false))
-  }
-  const copiar = () => navigator.clipboard.writeText(JSON.stringify(resultado, null, 1)).then(() => setCopiado(true)).catch(() => setError('No se pudo copiar.'))
-
-  return (
-    <div className="mg">
-      <p className="mg-nota">Prueba si Miguelito puede entrar a cada una. Solo mira: no compra, no cobra y no cambia nada.</p>
-      <div className="controls" style={{ padding: 0 }}>
-        <label className="mg-fecha">Código de Tecnorep
-          <input className="search-input" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
-        </label>
-        <button className="scan-btn" onClick={probar} disabled={probando || !codigo.trim()}>{probando ? 'Probando…' : 'Probar conexiones'}</button>
-        {resultado && <button className="sort-btn" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar datos'}</button>}
-      </div>
-      {error && <div className="error-state">Error: {error}</div>}
-      {resultado && (
-        <div className="hist-tabla-wrap">
-          <table className="hist-tabla">
-            <thead><tr><th>Conexión</th><th>Estado</th><th>Detalle</th></tr></thead>
-            <tbody>
-              {Object.entries(resultado).map(([nombre, r]) => (
-                <tr key={nombre}><td>{nombre}</td><td><span className={`hist-chip ${r.ok ? 'fc' : 'nc'}`}>{r.ok ? 'Anda' : 'No anda'}</span></td><td style={{ whiteSpace: 'normal' }}>{r.detalle}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -666,11 +621,11 @@ export default function MargenesView({ onUnauthorized }) {
         <button className={`tab ${pestania === 'ventas' ? 'active' : ''}`} onClick={() => setPestania('ventas')}>Margen por venta</button>
         <button className={`tab ${pestania === 'costos' ? 'active' : ''}`} onClick={() => setPestania('costos')}>Histórico de costos</button>
         <button className={`tab ${pestania === 'flex' ? 'active' : ''}`} onClick={() => setPestania('flex')}>Envíos Flex</button>
-        <button className={`tab ${pestania === 'conexiones' ? 'active' : ''}`} onClick={() => setPestania('conexiones')}>Conexiones</button>
+        <button className={`tab ${pestania === 'conexiones' ? 'active' : ''}`} onClick={() => setPestania('conexiones')}>Proveedores</button>
       </div>
       {pestania === 'ventas' && <VentasMargenes onUnauthorized={onUnauthorized} />}
       {pestania === 'costos' && <HistoricoCostos onUnauthorized={onUnauthorized} />}
-      {pestania === 'conexiones' && <ProbarConexiones onUnauthorized={onUnauthorized} />}
+      {pestania === 'conexiones' && <ProbarConexiones que="proveedores" onUnauthorized={onUnauthorized} />}
       {pestania === 'flex' && <EnviosFlex onUnauthorized={onUnauthorized} />}
     </>
   )

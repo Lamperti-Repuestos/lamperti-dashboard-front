@@ -16,6 +16,7 @@ import VentasFullView from './VentasFullView.jsx'
 import CostosView from './CostosView.jsx'
 import PreciosProveedorView from './PreciosProveedorView.jsx'
 import MargenesView from './MargenesView.jsx'
+import MostradorView from './MostradorView.jsx'
 import ResumenView from './ResumenView.jsx'
 import TutorialView from './TutorialView.jsx'
 import LogisticaView from './LogisticaView.jsx'
@@ -34,7 +35,7 @@ import GagSancor, { gagSancorVigente } from './GagSancor.jsx'
 import { getAuthHeader, clearAuthHeader, apiFetch } from './api.js'
 import logo70 from './logo-70.webp'
 
-const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'preciosproveedor', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'historicofacturas', 'historicoproductos', 'experiencia']
+const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'preciosproveedor', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'mostrador', 'historicofacturas', 'historicoproductos', 'experiencia']
 
 const GRUPOS = [
   {
@@ -63,6 +64,7 @@ const GRUPOS = [
     nombre: 'Facturación',
     vistas: [
       { id: 'facturacionventas', label: 'Facturar ventas' },
+      { id: 'mostrador', label: 'Ventas de mostrador' },
       { id: 'historicofacturas', label: 'Histórico de facturas' },
       { id: 'historicoproductos', label: 'Histórico de productos' },
       { id: 'controlremitos', label: 'Control de remitos' },
@@ -313,6 +315,7 @@ export default function App() {
         {view === 'metricas' && <MetricasView onUnauthorized={handleUnauthorized} />}
         {view === 'publicidad' && <PublicidadView onUnauthorized={handleUnauthorized} />}
         {view === 'costos' && <CostosView onUnauthorized={handleUnauthorized} />}
+        {view === 'mostrador' && <MostradorView onUnauthorized={handleUnauthorized} />}
         {view === 'margenes' && <MargenesView onUnauthorized={handleUnauthorized} />}
         {view === 'ventasfull' && <VentasFullView onUnauthorized={handleUnauthorized} />}
       </div>
