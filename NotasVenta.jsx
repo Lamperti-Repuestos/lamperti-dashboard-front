@@ -109,6 +109,9 @@ function EditorNota({ nota, onCerrar, onCambio, onVendido, onUnauthorized }) {
   )
 }
 
+// "7033802-Q" es un código; "LIQUIDO REFRIGERANTE" no: una sola palabra, con algún número
+const pareceCodigo = (t) => /^(?=.*\d)[\w./-]{3,30}$/.test(t.trim())
+
 // Después de vender: cuánto pedir de cada cosa y a quién
 export function PreguntaPedidos({ vendido, onCerrar, onUnauthorized }) {
   const [filas, setFilas] = useState(null)
@@ -118,10 +121,17 @@ export function PreguntaPedidos({ vendido, onCerrar, onUnauthorized }) {
   const [enviando, setEnviando] = useState(false)
   useEffect(() => {
     pedir('/mostrador/pedidos/sugerir', enviar(vendido.map((x) => ({ concepto: x.concepto, codigo: x.codigo || null, cantidad: x.cantidad }))), onUnauthorized)
-      .then((d) => { setFilas(d.filas.map((f) => ({ ...f, cantidad: String(f.cantidad), pedir: true }))); setProveedores(d.proveedores); setAviso(d.aviso) })
+      .then((d) => { setFilas(d.filas.map((f) => ({ ...f, codigo: f.codigo || (pareceCodigo(f.descripcion) ? f.descripcion.trim() : ''), cantidad: String(f.cantidad), pedir: true }))); setProveedores(d.proveedores); setAviso(d.aviso) })
       .catch((e) => setError(e.message))
   }, [])
   const cambiar = (i, campo, valor) => setFilas(filas.map((x, k) => (k === i ? { ...x, [campo]: valor } : x)))
+  const [copiado, setCopiado] = useState(null)
+  const copiar = (i) => {
+    const texto = filas[i].descripcion.trim()
+    cambiar(i, 'codigo', texto)
+    navigator.clipboard?.writeText(texto).catch(() => {}) // también al portapapeles, por si lo querés pegar en otro lado
+    setCopiado(i)
+  }
   const elegidas = (filas || []).filter((f) => f.pedir)
   const listo = elegidas.length > 0 && elegidas.every((f) => f.codigo.trim() && f.proveedor.trim() && parseInt(f.cantidad, 10) > 0)
   const anotar = async () => {
@@ -146,7 +156,10 @@ export function PreguntaPedidos({ vendido, onCerrar, onUnauthorized }) {
         {aviso && <div className="mg-aviso">{aviso}</div>}
         {filas?.map((f, i) => (
           <div key={i} className="mo-cliente" style={f.pedir ? undefined : { opacity: 0.55 }}>
-            <label className="mo-fila" style={{ alignItems: 'center' }}><input type="checkbox" checked={f.pedir} onChange={(e) => cambiar(i, 'pedir', e.target.checked)} /><span><strong>{f.descripcion}</strong> <span className="mg-sku">vendiste {f.vendidas}</span></span></label>
+            <div className="mo-fila mo-entre">
+              <label className="mo-fila" style={{ alignItems: 'center' }}><input type="checkbox" checked={f.pedir} onChange={(e) => cambiar(i, 'pedir', e.target.checked)} /><span><strong>{f.descripcion}</strong> <span className="mg-sku">vendiste {f.vendidas}</span></span></label>
+              {f.pedir && <button type="button" className="sort-btn" title="Usar como código del proveedor" aria-label={`Copiar ${f.descripcion} al código`} onClick={() => copiar(i)}>{copiado === i ? '✓ Copiado' : '📋 Copiar'}</button>}
+            </div>
             {f.pedir && (
               <div className="mo-pedido">
                 <label>Pedir<input className="search-input" inputMode="numeric" aria-label={`Cantidad de ${f.descripcion}`} value={f.cantidad} onChange={(e) => cambiar(i, 'cantidad', e.target.value.replace(/\D/g, ''))} /></label>
