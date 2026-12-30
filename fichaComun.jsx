@@ -3,7 +3,7 @@ import { enviar, pedir } from './mostradorComun.jsx'
 
 // Lo que comparten el buscador general y la ficha de producto (Miguelito 2.0)
 export const plata = (n) => (n == null ? '—' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n))
-export const plataCorta = (n) => (Math.abs(n) >= 1e6 ? `$\u00a0${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(n / 1e6)}\u00a0M` : plata(n))
+export const plataCorta = (n) => (Math.abs(n) >= 1e6 ? `$\u00a0${new Intl.NumberFormat('es-AR', { maximumFractionDigits: Math.abs(n) >= 1e8 ? 0 : 1 }).format(n / 1e6)}\u00a0M` : plata(n))
 export const numero = (n) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(n)
 export const fechaCorta = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00` : iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '') : '')
 export const mesCorto = (m) => new Date(`${m}-15T12:00`).toLocaleDateString('es-AR', { month: 'short' }).replace('.', '')
@@ -38,7 +38,7 @@ export function useDatos(ruta, segundos, onUnauthorized, version = 0) {
   return { ...estado, cargando: !!ruta && !estado.datos && !estado.error }
 }
 export const useFicha = (sku, onUnauthorized, version) => useDatos(sku ? rutaFicha(sku) : null, 60, onUnauthorized, version)
-export const olvidarFicha = () => olvidar('/fichas/producto')
+export const olvidarFicha = () => { olvidar('/fichas/producto'); olvidar('/fichas/proveedor') }
 
 // Un nombre puede venir de Contabilium con una letra rota (la Ñ): en ese caso se usa el título de la publicación
 export function nombreDe(ficha, base) {

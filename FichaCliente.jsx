@@ -18,7 +18,7 @@ export function Costumbre({ d }) {
 }
 
 // Solo si el teléfono está completo: con uno a medias, el chat se abriría con otra persona
-function whatsapp(tel) {
+export function whatsapp(tel) {
   let t = String(tel || '').replace(/\D/g, '').replace(/^54/, '').replace(/^9(?=\d{10}$)/, '').replace(/^0/, '')
   return t.length === 10 ? `https://wa.me/549${t}` : null
 }

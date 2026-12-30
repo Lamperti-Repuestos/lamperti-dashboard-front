@@ -3,6 +3,7 @@ import BuscadorGeneral from './BuscadorGeneral.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
 import FichaCliente from './FichaCliente.jsx'
 import FichaProducto from './FichaProducto.jsx'
+import FichaProveedor from './FichaProveedor.jsx'
 import { VerFactura } from './MostradorView.jsx'
 import { PreguntaPedidos } from './NotasVenta.jsx'
 import Zarigueya from './Zarigueya.jsx'
@@ -36,6 +37,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
   const abrirFicha = (tipo) => (clave) => setFichas((f) => [...f, { tipo, clave }])
   const abrirProducto = useCallback(abrirFicha('producto'), [])
   const abrirCliente = useCallback(abrirFicha('cliente'), [])
+  const abrirProveedor = useCallback(abrirFicha('proveedor'), [])
   const cerrarFicha = () => setFichas((f) => f.slice(0, -1))
   const [pedido, setPedido] = useState(null) // producto que se está por pedir al proveedor
   const [factura, setFactura] = useState(null)
@@ -126,7 +128,8 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
       </nav>
 
       {ficha?.tipo === 'cliente' && <Protegida key={ficha.clave}><FichaCliente key={ficha.clave} cliente={ficha.clave} onCerrar={cerrarFicha} onProducto={abrirProducto} onIr={ir} onVerFactura={setFactura} onUnauthorized={onUnauthorized} /></Protegida>}
-      {ficha?.tipo === 'producto' && <Protegida key={ficha.clave}><FichaProducto key={ficha.clave} sku={ficha.clave} version={version} onAviso={avisar} onCerrar={cerrarFicha} onCliente={abrirCliente} onProducto={abrirProducto} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} /></Protegida>}
+      {ficha?.tipo === 'producto' && <Protegida key={ficha.clave}><FichaProducto key={ficha.clave} sku={ficha.clave} version={version} onAviso={avisar} onCerrar={cerrarFicha} onCliente={abrirCliente} onProducto={abrirProducto} onProveedor={abrirProveedor} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} /></Protegida>}
+      {ficha?.tipo === 'proveedor' && <Protegida key={ficha.clave}><FichaProveedor key={ficha.clave} proveedor={ficha.clave} onCerrar={cerrarFicha} onProducto={abrirProducto} onIr={ir} onPedir={setPedido} onUnauthorized={onUnauthorized} /></Protegida>}
       {pedido && <PreguntaPedidos suelto vendido={[pedido]} onCerrar={(anotado) => { setPedido(null); if (anotado === true) avisar('Pedido anotado.') }} onUnauthorized={onUnauthorized} />}
       {factura && <VerFactura cobro={factura} onCerrar={() => setFactura(null)} onUnauthorized={onUnauthorized} />}
       {confirmacion && <ConfirmModal titulo={confirmacion.titulo} mensaje={confirmacion.mensaje} textoConfirmar={confirmacion.boton} onConfirmar={confirmar} onCancelar={() => setConfirmacion(null)} />}

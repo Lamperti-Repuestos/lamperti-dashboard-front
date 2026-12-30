@@ -274,7 +274,7 @@ export default function App() {
       {view === 'cotejo' && <CotejoPackingListView onUnauthorized={handleUnauthorized} />}
       {view === 'logistica' && <LogisticaView onUnauthorized={handleUnauthorized} />}
       {view === 'notas' && <NotasView onUnauthorized={handleUnauthorized} />}
-      {view === 'devoluciones' && <DevolucionesProveedoresView onUnauthorized={handleUnauthorized} />}
+      {view === 'devoluciones' && <DevolucionesProveedoresView key={busqueda?.n} busquedaInicial={busqueda} onUnauthorized={handleUnauthorized} />}
       {view === 'experiencia' && <ExperienciaView onUnauthorized={handleUnauthorized} />}
       {view === 'pedidor' && <PedidorView onUnauthorized={handleUnauthorized} />}
       {view === 'facturasestado' && <FacturasEstadoView onUnauthorized={handleUnauthorized} />}

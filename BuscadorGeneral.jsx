@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ALERTAS, FUENTES, evaluarAlertas } from './alertasResumen.js'
 import { CuerpoCliente } from './FichaCliente.jsx'
 import { CuerpoProducto } from './FichaProducto.jsx'
+import { CuerpoProveedor } from './FichaProveedor.jsx'
 import { buscarPantallas, normal } from './marco.js'
 import { Escaner, HAY_ESCANER, pedir, pesos } from './mostradorComun.jsx'
 import { fechaCorta, mismoSku, nombreDe, numero, plata, traer, useDatos } from './fichaComun.jsx'
@@ -101,6 +102,7 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
   const [abierto, setAbierto] = useState(false)
   const [productos, setProductos] = useState(null)
   const [clientes, setClientes] = useState(null)
+  const [proveedores, setProveedores] = useState(null)
   const [error, setError] = useState(null)
   const [tocado, setTocado] = useState(null) // lo elegido a mano: { tipo, clave, base }
   const [comoTexto, setComoTexto] = useState(false)
@@ -134,6 +136,7 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
   useEffect(() => {
     setProductos(null)
     setClientes(null)
+    setProveedores(null)
     setError(null)
     setMarcado(-1)
     if (texto.length < 3 || (esVenta && !comoTexto)) return undefined
@@ -143,6 +146,8 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
       traer(`/mostrador/productos?q=${encodeURIComponent(texto)}`, 120, onUnauthorized).then((d) => { if (vigente) setProductos(d.productos) }).catch((e) => { if (vigente) { setError(e.message); setProductos([]) } })
       if (/[a-zñáéíóú]{3}/i.test(texto)) pedir(`/facturacion/historico/clientes?q=${encodeURIComponent(texto)}`, {}, onUnauthorized).then((d) => { if (vigente) setClientes(d.clientes) }).catch(() => { if (vigente) setClientes([]) })
       else setClientes([])
+      if (/[a-zñáéíóú]{3}/i.test(texto)) traer(`/fichas/proveedores?q=${encodeURIComponent(texto)}`, 300, onUnauthorized).then((d) => { if (vigente) setProveedores(d.proveedores || []) }).catch(() => { if (vigente) setProveedores([]) })
+      else setProveedores([])
     }, 600)
     return () => { vigente = false; clearTimeout(t) }
   }, [texto, comoTexto])
@@ -153,6 +158,7 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
   const elegir = (r) => { setTocado({ ...r, base: r.base || { codigo: r.clave, nombre: r.titulo }, previo: tocado }); setMarcado(-1) }
   const volver = () => setTocado(tocado.previo || null)
   const verProducto = (codigo, nombre) => elegir({ tipo: 'producto', clave: codigo, titulo: nombre || codigo })
+  const verProveedor = (nombre) => elegir({ tipo: 'proveedor', clave: nombre, titulo: nombre })
   const verCliente = (nombre) => elegir({ tipo: 'cliente', clave: nombre, titulo: nombre })
 
   // Qué es lo que se escribió
@@ -162,19 +168,22 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
     if (esVenta) visto = { tipo: 'venta', clave: digitos, reconocido: 'Es una venta de ML' }
     else if (exacto) visto = { tipo: 'producto', clave: exacto.codigo, base: exacto, reconocido: 'Es un SKU de Contabilium' }
     else if (esDocumento && productos) visto = { tipo: 'cliente', clave: digitos, reconocido: digitos.length === 11 ? 'Es un CUIT' : 'Es un DNI' }
-    else if (productos?.length === 1 && clientes?.length === 0) visto = { tipo: 'producto', clave: productos[0].codigo, base: productos[0], reconocido: 'Es un producto' }
-    else if (productos?.length === 0 && clientes?.length === 1 && !error) visto = { tipo: 'cliente', clave: clientes[0], reconocido: 'Es un cliente' }
+    // Un nombre que también está en los productos («fiat») muestra la lista; uno que es solo del proveedor («expoyer») abre la ficha
+    else if (productos && proveedores?.length === 1 && !productos.some((p) => normal(p.nombre || '').includes(normal(texto)))) visto = { tipo: 'proveedor', clave: proveedores[0].nombre, reconocido: 'Es un proveedor' }
+    else if (productos?.length === 1 && clientes?.length === 0 && proveedores?.length === 0) visto = { tipo: 'producto', clave: productos[0].codigo, base: productos[0], reconocido: 'Es un producto' }
+    else if (productos?.length === 0 && clientes?.length === 1 && proveedores?.length === 0 && !error) visto = { tipo: 'cliente', clave: clientes[0], reconocido: 'Es un cliente' }
   }
   // Lo que se mira queda en «Lo último que buscaste», y cada ficha se empieza a leer desde arriba
   const claveVista = visto && visto.tipo !== 'venta' ? `${visto.tipo}|${visto.clave}` : null
   useEffect(() => {
     panel.current?.scrollTo(0, 0)
-    if (claveVista && abierto) recordar({ tipo: visto.tipo, clave: visto.clave, titulo: visto.tipo === 'producto' ? nombreDe(null, visto.base) : visto.titulo || visto.clave, sub: visto.tipo === 'producto' ? visto.clave : 'Cliente' })
+    if (claveVista && abierto) recordar({ tipo: visto.tipo, clave: visto.clave, titulo: visto.tipo === 'producto' ? nombreDe(null, visto.base) : visto.titulo || visto.clave, sub: visto.tipo === 'producto' ? visto.clave : visto.tipo === 'proveedor' ? 'Proveedor' : 'Cliente' })
   }, [claveVista])
   const pantallas = buscarPantallas(texto)
   const otros = (lista, clave) => (lista || []).filter((x) => !(visto && mismoSku(clave(x), visto.clave)))
   const grupos = [
     { titulo: 'Pantallas', opciones: pantallas.map((p) => ({ clave: p.id, nombre: p.nombre, detalle: p.grupo, elegir: () => ir(p.id) })) },
+    { titulo: 'Proveedores', opciones: otros(proveedores, (p) => p.nombre).slice(0, 4).map((p) => ({ clave: `v${p.nombre}`, nombre: p.nombre, detalle: `${numero(p.productos)} productos`, elegir: () => verProveedor(p.nombre) })) },
     { titulo: 'Productos', opciones: otros(productos, (p) => p.codigo).slice(0, 6).map((p) => ({ clave: `p${p.id}`, nombre: nombreDe(null, p), codigo: p.codigo, detalle: pesos(p.precio), elegir: () => elegir({ tipo: 'producto', clave: p.codigo, titulo: p.nombre, base: p }) })) },
     { titulo: 'Clientes', opciones: otros(clientes, (c) => c).slice(0, 5).map((c) => ({ clave: `c${c}`, nombre: c, elegir: () => elegir({ tipo: 'cliente', clave: c, titulo: c }) })) },
     { titulo: `Buscar «${texto}» en`, opciones: visto || texto.length < 3 ? [] : SEGUIR.map(([v, n, campo]) => ({ clave: `${v}${campo}`, nombre: n, elegir: () => ir(v, texto, campo) })) },
@@ -200,7 +209,7 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
   let n = -1
   return (
     <div className="mn-buscar" ref={caja}>
-      <input ref={input} className="search-input" type="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="SKU, venta, cliente o pantalla" aria-label="Buscador general"
+      <input ref={input} className="search-input" type="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="SKU, venta, cliente, proveedor o pantalla" aria-label="Buscador general"
         role="combobox" aria-expanded={abierto} aria-controls="mn-resultados" aria-activedescendant={marcado >= 0 ? `mn-op-${marcado}` : undefined}
         value={q} onFocus={() => setAbierto(true)} onChange={(e) => escribir(e.target.value)} onKeyDown={tecla} />
       {abierto && (
@@ -213,8 +222,9 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
               <div className="bs-entre">
                 {tocado ? <button type="button" className="sort-btn" onClick={volver}>← Volver</button> : <><span className="bs-chip" role="status">{visto.reconocido}</span><button type="button" className="fp-enlace suave" onClick={() => setComoTexto(true)}>{otrosResultados ? `Ver ${otrosResultados === 1 ? 'el otro resultado' : `los otros ${otrosResultados} resultados`}` : 'Buscarlo como texto'}</button></>}
               </div>
-              {visto.tipo === 'producto' && <CuerpoProducto key={visto.clave} sku={visto.clave} base={visto.base} version={version} onIr={irDesdeFicha} onPedir={onPedir} onProducto={verProducto} onCliente={verCliente} onAviso={onAviso} setConfirmacion={setConfirmacion} {...comun} />}
+              {visto.tipo === 'producto' && <CuerpoProducto key={visto.clave} sku={visto.clave} base={visto.base} version={version} onIr={irDesdeFicha} onPedir={onPedir} onProducto={verProducto} onCliente={verCliente} onProveedor={verProveedor} onAviso={onAviso} setConfirmacion={setConfirmacion} {...comun} />}
               {visto.tipo === 'venta' && <TarjetaVenta key={visto.clave} numeroVenta={visto.clave} onIr={ir} onVerProducto={verProducto} {...comun} />}
+              {visto.tipo === 'proveedor' && <CuerpoProveedor key={visto.clave} proveedor={visto.clave} onIr={irDesdeFicha} onPedir={onPedir} onProducto={verProducto} onUnauthorized={onUnauthorized} />}
               {visto.tipo === 'cliente' && <CuerpoCliente key={visto.clave} cliente={visto.clave} onIr={irDesdeFicha} onProducto={verProducto} {...comun} />}
             </div>
           )}
@@ -235,7 +245,7 @@ export default function BuscadorGeneral({ version, onIr, onPedir, onVerFactura, 
                 </div>
               ))}
               {buscando && <p className="mn-aviso">Buscando…</p>}
-              {!visto && productos?.length === 0 && clientes?.length === 0 && !error && <p className="mn-aviso">Ningún producto ni cliente coincide.</p>}
+              {!visto && productos?.length === 0 && clientes?.length === 0 && proveedores?.length === 0 && !error && <p className="mn-aviso">Ningún producto, cliente ni proveedor coincide.</p>}
               {texto.length < 3 && pantallas.length === 0 && <p className="mn-aviso">Seguí escribiendo…</p>}
             </div>
           )}

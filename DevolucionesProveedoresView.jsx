@@ -92,15 +92,15 @@ function descargarCsv(filas) {
   URL.revokeObjectURL(url)
 }
 
-export default function DevolucionesProveedoresView({ onUnauthorized }) {
+export default function DevolucionesProveedoresView({ onUnauthorized, busquedaInicial = null }) {
   const [devoluciones, setDevoluciones] = useState([])
   const [totales, setTotales] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
   const [proveedores, setProveedores] = useState([])
 
-  const [filtroProveedor, setFiltroProveedor] = useState('')
-  const [filtroEstado, setFiltroEstado] = useState('pendiente')
+  const [filtroProveedor, setFiltroProveedor] = useState(busquedaInicial?.texto || '')
+  const [filtroEstado, setFiltroEstado] = useState(busquedaInicial ? '' : 'pendiente')
   const [texto, setTexto] = useState('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')

@@ -18,7 +18,7 @@ function alcanza(stock, vendidas90) {
 }
 
 // Todo lo de un producto. Es lo mismo en el buscador y en la ficha que se abre desde otra pantalla.
-export function CuerpoProducto({ sku, base, version, onAviso, onCliente, onIr, onPedir, onProducto, onVerFactura, setConfirmacion, onUnauthorized }) {
+export function CuerpoProducto({ sku, base, version, onAviso, onCliente, onIr, onPedir, onProducto, onProveedor, onVerFactura, setConfirmacion, onUnauthorized }) {
   const { datos: d, error } = useFicha(sku, onUnauthorized, version)
   const separar = useDatos('/ml/picking-list', 60, onUnauthorized)
   const reclamos = useDatos('/postventa/reclamos', 120, onUnauthorized)
@@ -68,7 +68,7 @@ export function CuerpoProducto({ sku, base, version, onAviso, onCliente, onIr, o
             <section>
               <h3>Compra</h3>
               <dl className="fp-lista">
-                <Dato nombre="Proveedor">{c?.proveedor || 'Sin cargar'}</Dato>
+                <Dato nombre="Proveedor">{c?.proveedor ? <button type="button" className="fp-enlace" onClick={() => onProveedor(c.proveedor)}>{c.proveedor}</button> : 'Sin cargar'}</Dato>
                 <Dato nombre="Código del proveedor">{c?.codigo_proveedor ? <span className="mono">{c.codigo_proveedor}</span> : 'Sin cargar'}</Dato>
                 {costo && <Dato nombre="Costo con IVA">{pesos(costo.costo)} <small>al {fechaCorta(costo.visto_hasta)}</small></Dato>}
                 {costoAntes && <Dato nombre="Costo anterior">{pesos(costoAntes.costo)} <small>hasta el {fechaCorta(costo.desde)}, {costo.costo > costoAntes.costo ? 'subió' : 'bajó'} {numero(Math.abs(costo.costo / costoAntes.costo - 1) * 100)}%</small></Dato>}

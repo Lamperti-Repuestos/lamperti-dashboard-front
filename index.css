@@ -2110,11 +2110,16 @@ button.fp-alerta { cursor: pointer; }
 .fc-productos, .fc-facturas { margin: 0; padding: 0; list-style: none; }
 .fc-productos li, .fc-facturas li { border-top: 1px solid var(--gray-line); }
 .fc-productos li:first-child, .fc-facturas li:first-child { border-top: 0; }
-.fc-productos button, .fc-factura { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.fc-productos button:disabled { cursor: default; }
-.fc-productos button > span:first-child, .fc-factura > span { flex: 1; min-width: 0; }
+.fc-productos li > button, .fc-factura { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fc-productos li > button:disabled { cursor: default; }
+.fc-productos li > button > span:first-child, .fc-factura > span { flex: 1; min-width: 0; }
 .fc-productos strong, .fc-factura strong { display: block; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .fc-productos small, .fc-factura small { display: block; margin-top: 4px; font-size: 14px; color: var(--gray-muted); }
+/* Ficha de proveedor: cada producto para reponer lleva abajo cuánto falta y el botón */
+.fv-pedir { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 14px; font-size: 14px; color: var(--gray-muted); }
+.fv-pedir > span { flex: 1; min-width: 0; }
+.fv-pedir .sort-btn { flex: none; min-height: 44px; }
+.fc-productos.con-boton > li > button { padding-bottom: 6px; }
 .fc-precio { flex: none; text-align: right; }
 .fc-factura b { white-space: nowrap; }
 .fc-factura i { width: 16px; font-style: normal; font-size: 18px; text-align: center; color: var(--gray-muted); }
