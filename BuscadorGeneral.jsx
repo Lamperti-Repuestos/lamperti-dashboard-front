@@ -56,6 +56,7 @@ function TarjetaProducto({ base, version, onIr, onFicha, onPedir, setConfirmacio
           {pausa && <button type="button" className="sort-btn" onClick={pausa.abrir}>{pausa.texto}</button>}
         </div>
       </div>
+      <section>
       <h3>Dónde aparece este SKU</h3>
       <div className="bs-mosaico">
         <Baldosa titulo="Para separar" {...(pendientes == null ? { valor: esperando(separar)[0], detalle: esperando(separar)[1] } : pendientes ? { valor: pendientes, detalle: pendientes === 1 ? 'Falta separar' : 'Faltan separar', tono: 'atencion' } : { valor: 'Nada', detalle: 'pendiente', tono: 'apagada' })} onClick={() => ir('picking')} />
@@ -63,6 +64,7 @@ function TarjetaProducto({ base, version, onIr, onFicha, onPedir, setConfirmacio
         <Baldosa titulo="Publicaciones" {...(!d ? { valor: '…', detalle: 'Mirando' } : !d.publicaciones ? { valor: '?', detalle: 'No se pudo leer' } : activas.length ? { valor: `${activas.length} ${activas.length === 1 ? 'activa' : 'activas'}`, detalle: `Desde ${plata(Math.min(...activas.map((p) => p.precio)))}` } : d.publicaciones.length ? { valor: 'Pausada', detalle: 'No se está vendiendo', tono: 'atencion' } : { valor: 'Ninguna', detalle: 'No está en ML', tono: 'apagada' })} onClick={() => ir('publications')} />
         <Baldosa titulo="Reclamos" {...(conReclamo == null ? { valor: esperando(reclamos)[0], detalle: esperando(reclamos)[1] } : conReclamo ? { valor: `${conReclamo} ${conReclamo === 1 ? 'abierto' : 'abiertos'}`, detalle: 'Tocá para verlo', tono: 'critica' } : { valor: 'Ninguno', detalle: 'abierto', tono: 'apagada' })} onClick={() => ir('postventa')} />
       </div>
+      </section>
     </div>
   )
 }
@@ -89,6 +91,7 @@ function TarjetaVenta({ numeroVenta, onIr, onVerProducto, onVerFactura, onUnauth
         {v.cancelada && <div className="error-state">Esta venta está cancelada.</div>}
         {v.margen && <div className="bs-tres dos"><div className={v.margen.monto >= 0 ? 'bien' : 'mal'}><strong>{plata(v.margen.monto)}</strong><span>{v.margen.monto >= 0 ? 'de ganancia' : 'de pérdida'}</span></div><div><strong>{numero(v.margen.pct)}%</strong><span>de margen</span></div></div>}
       </div>
+      <section>
       <h3>En qué está</h3>
       <ol className="bs-pasos">
         <Paso nombre="Cobrada" listo={v.pagada} detalle={v.pagada ? '' : 'Todavía no'} />
@@ -103,6 +106,7 @@ function TarjetaVenta({ numeroVenta, onIr, onVerProducto, onVerFactura, onUnauth
       </div>
       {v.productos.some((p) => p.sku) && <h3>Productos de esta venta</h3>}
       {v.productos.filter((p) => p.sku).map((p) => <button key={p.sku} type="button" className="mn-opcion bs-suelta" onClick={() => onVerProducto(p.sku, p.titulo)}><span>{p.titulo}</span><span className="mg-sku mono">{p.sku}</span></button>)}
+      </section>
     </div>
   )
 }
@@ -128,15 +132,16 @@ function TarjetaCliente({ cliente, onFichaCliente, onVerProducto, onVerFactura, 
         )}
         <div className="bs-botones"><button type="button" className="fp-principal" onClick={() => onFichaCliente(cliente)}>Abrir ficha</button></div>
       </div>
+      {d.facturas.length > 0 && <div className="bs-columna">
       {d.productos.length > 0 && <section><h3>Lo que más lleva</h3><ul className="fc-productos">{d.productos.slice(0, 3).map((p) => (
         <li key={p.codigo || p.nombre}><button type="button" disabled={!p.codigo} onClick={() => onVerProducto(p.codigo, p.nombre)}>
           <span><strong>{p.nombre}</strong><small>{numero(p.unidades)} {p.unidades === 1 ? 'unidad' : 'unidades'}</small></span>
           <span className="fc-precio"><b>{plata(p.ultimo_precio)}</b><small>{fechaCorta(p.ultima)}</small></span>
         </button></li>))}</ul></section>}
-      {d.facturas.length > 0 && <section><h3>Últimas facturas</h3><ul className="bs-facturas">{d.facturas.slice(0, 3).map((f) => (
+      <section><h3>Últimas facturas</h3><ul className="bs-facturas">{d.facturas.slice(0, 3).map((f) => (
         <li key={f.id}><div><strong>{fechaCorta(f.fecha)}</strong><small>{f.es_nota_credito ? 'NC ' : ''}{f.tipo_fc?.slice(-1)} {f.numero_factura}</small></div><strong>{plata(f.total)}</strong>
           {f.pdf_ruta && <button type="button" className="sort-btn" aria-label={`Imprimir ${f.numero_factura}`} onClick={() => onVerFactura(f)}>🖨</button>}</li>
-      ))}</ul></section>}
+      ))}</ul></section></div>}
     </div>
   )
 }
@@ -157,18 +162,23 @@ function Inicio({ onIr, onElegir, onEscanear, onHablar, escuchando, onUnauthoriz
   alertas.sort((a, b) => (a.tono === 'critica' ? 0 : 1) - (b.tono === 'critica' ? 0 : 1))
   return (
     <div className="bs-tarjetas">
-      <div className="bs-atajos">
-        {HAY_ESCANER && <button type="button" onClick={onEscanear}>📷 Escanear</button>}
-        <button type="button" onClick={onHablar}>{escuchando ? '🔴 Escuchando' : '🎤 Decirlo'}</button>
+      <div className="bs-columna">
+        <div className="bs-atajos">
+          {HAY_ESCANER && <button type="button" onClick={onEscanear}>📷 Escanear</button>}
+          <button type="button" onClick={onHablar}>{escuchando ? '🔴 Escuchando' : '🎤 Decirlo'}</button>
+        </div>
+        {recientes.length > 0 && <section><h3>Lo último que buscaste</h3><div>{recientes.map((r) => (
+          <button key={r.tipo + r.clave} type="button" className="mn-opcion" onClick={() => onElegir(r)}><span className="bs-reciente"><span>{r.titulo}</span><small>{r.sub}</small></span><span aria-hidden="true">›</span></button>
+        ))}</div></section>}
       </div>
-      {recientes.length > 0 && <><h3>Lo último que buscaste</h3><div>{recientes.map((r) => (
-        <button key={r.tipo + r.clave} type="button" className="mn-opcion" onClick={() => onElegir(r)}><span className="bs-reciente"><span>{r.titulo}</span><small>{r.sub}</small></span><span aria-hidden="true">›</span></button>
-      ))}</div></>}
-      {alertas.length > 0 && <><h3>Para hacer ahora</h3>{alertas.slice(0, 4).map((a) => (
-        <button key={a.id} type="button" className={`bs-alerta ${a.tono}`} onClick={() => onIr(a.ir)}><strong>{a.n}</strong><span>{a.texto}</span><span aria-hidden="true">›</span></button>
-      ))}</>}
-      <h3>Ir a</h3>
-      <div className="bs-chips">{[['picking', 'Para separar'], ['mostrador', 'Mostrador'], ['pedidor', 'Pedidos'], ['margenes', 'Márgenes']].map(([v, n]) => <button key={v} type="button" onClick={() => onIr(v)}>{n}</button>)}</div>
+      <div className="bs-columna">
+        {alertas.length > 0 && <section><h3>Para hacer ahora</h3>{alertas.slice(0, 4).map((a) => (
+          <button key={a.id} type="button" className={`bs-alerta ${a.tono}`} onClick={() => onIr(a.ir)}><strong>{a.n}</strong><span>{a.texto}</span><span aria-hidden="true">›</span></button>
+        ))}</section>}
+        <section><h3>Ir a</h3>
+          <div className="bs-chips">{[['picking', 'Para separar'], ['mostrador', 'Mostrador'], ['pedidor', 'Pedidos'], ['margenes', 'Márgenes']].map(([v, n]) => <button key={v} type="button" onClick={() => onIr(v)}>{n}</button>)}</div>
+        </section>
+      </div>
     </div>
   )
 }
@@ -288,7 +298,7 @@ export default function BuscadorGeneral({ version, onIr, onFicha, onFichaCliente
               {visto.tipo === 'cliente' && <TarjetaCliente key={visto.clave} cliente={visto.clave} onFichaCliente={onFichaCliente} {...comun} />}
             </div>
           )}
-          {texto && !tocado && (
+          {texto && !tocado && (buscando || todas.length > 0 || !visto) && (
             <div className="bs-otros">
               {grupos.map((g) => g.opciones.length > 0 && (
                 <div key={g.titulo} role="group" aria-label={g.titulo}>

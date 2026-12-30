@@ -2062,9 +2062,23 @@ button.fp-alerta { cursor: pointer; }
 .fp-publis span { font-size: 13px; color: var(--gray-muted); }
 .fp-pie { display: flex; gap: 8px; padding: 12px 18px 16px; background: var(--card-bg); border-top: 1px solid var(--gray-line); }
 .mn-cartel { position: fixed; left: 50%; bottom: 84px; z-index: 1100; max-width: 90vw; transform: translateX(-50%); padding: 12px 18px; border-radius: 12px; background: #1A2B6B; color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+.bs-columna { display: grid; gap: 22px; align-content: start; min-width: 0; }
 @media (min-width: 901px) {
-  .mn-resultados.con-tarjeta { width: min(980px, calc(100vw - 290px)); right: auto; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
-  .mn-resultados.con-tarjeta > .mn-aviso, .mn-resultados.con-tarjeta > .mo-escaner { grid-column: 1 / -1; }
+  /* El panel usa todo el ancho que haya: con el menú escondido, casi toda la pantalla */
+  .mn-buscar { position: static; }
+  .mn-resultados { top: calc(100% + 6px); left: 24px; right: 24px; padding: 24px; container-type: inline-size; }
+  .mn-resultados .bs-otros { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 32px; align-items: start; }
+  .con-tarjeta .bs-otros { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--gray-line); }
+  @container (min-width: 760px) {
+    .bs-tarjetas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+    .bs-tarjeta { padding: 24px; gap: 22px; }
+    .bs-tarjetas section h3 { margin-top: 0; }
+  }
+  .fp { width: min(720px, 92vw); }
+  .fp-cuerpo { padding: 10px 32px 36px; gap: 28px; }
+  .fp-cabeza { padding: 12px 20px 8px 32px; }
+  .fp-pie { padding: 16px 32px 20px; }
+  .mn-contenido.ancho > * { max-width: 1680px; }
 }
 @media (max-width: 900px) {
   .fp { top: 28px; left: 0; width: auto; border-left: 0; border-top: 4px solid #FFE600; border-radius: 20px 20px 0 0; overflow: hidden; animation-name: fp-abajo; }
@@ -2080,7 +2094,7 @@ button.fp-alerta { cursor: pointer; }
 @media (min-width: 700px) { .pick-ficha { order: 5; margin-left: 0; } }
 
 /* Ficha de cliente (2.0) */
-.fp-cuerpo section, .bs-tarjetas section { display: grid; gap: 14px; min-width: 0; }
+.fp-cuerpo section, .bs-tarjetas section { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .fp-cuerpo section h3, .bs-tarjetas section h3 { margin: 6px 0 0; }
 .fc-nombre h2 { margin: 0; font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
 .fc-nombre span { display: block; margin-top: 4px; font-size: 15px; color: var(--gray-muted); }
