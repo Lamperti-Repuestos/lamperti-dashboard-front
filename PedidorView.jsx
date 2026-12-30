@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './api.js'
+import PasarPedido from './PasarPedido.jsx'
 
 function mesActual() {
   const d = new Date()
@@ -14,6 +15,7 @@ export default function PedidorView({ onUnauthorized }) {
   const [cargandoProveedores, setCargandoProveedores] = useState(true)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
+  const [recarga, setRecarga] = useState(0)
 
   const [metricas, setMetricas] = useState([])
   const [cargandoMetricas, setCargandoMetricas] = useState(false)
@@ -66,7 +68,7 @@ export default function PedidorView({ onUnauthorized }) {
         setError(err.message)
         setCargando(false)
       })
-  }, [proveedor])
+  }, [proveedor, recarga])
 
   useEffect(() => {
     if (!proveedor || vista !== 'metricas') return
@@ -224,6 +226,14 @@ export default function PedidorView({ onUnauthorized }) {
 
       {vista === 'pendientes' && (
       <>
+      {['EXPOYER', 'ZUPPIROLI'].includes(proveedor.toUpperCase()) && (
+        <PasarPedido
+          key={proveedor}
+          proveedor={proveedor}
+          onUnauthorized={onUnauthorized}
+          onCargado={() => setRecarga((n) => n + 1)}
+        />
+      )}
       {error && <div className="error-state">Error: {error}</div>}
 
       <div className="list">
