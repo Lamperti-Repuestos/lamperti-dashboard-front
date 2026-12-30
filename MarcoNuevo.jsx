@@ -101,7 +101,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
 
       <header className={`mn-arriba ${oculto ? 'ancho' : ''}`}>
         <button type="button" className="sort-btn mn-alternar" aria-expanded={!oculto} aria-controls="mn-lateral" title={oculto ? 'Mostrar el menú' : 'Ocultar el menú'} aria-label={oculto ? 'Mostrar el menú' : 'Ocultar el menú'} onClick={alternarMenu}><span aria-hidden="true">{oculto ? '☰' : '«'}</span></button>
-        <BuscadorGeneral version={version} onIr={ir} onFicha={abrirProducto} onFichaCliente={abrirCliente} onPedir={setPedido} onVerFactura={setFactura} onAviso={avisar} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />
+        <Protegida><BuscadorGeneral version={version} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} onAviso={avisar} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} /></Protegida>
         {ARRIBA.map(([id, nombre, icono]) => (
           <button key={id} type="button" className={`sort-btn mn-acceso ${view === id ? 'active-outline' : ''}`} aria-label={nombre} aria-current={view === id ? 'page' : undefined} onClick={() => ir(id)}>{icono} <span>{nombre}</span></button>
         ))}
@@ -124,8 +124,8 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
         <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)}><span aria-hidden="true">☰</span>Menú</button>
       </nav>
 
-      {ficha?.tipo === 'cliente' && <FichaCliente key={ficha.clave} cliente={ficha.clave} onCerrar={cerrarFicha} onProducto={abrirProducto} onIr={ir} onVerFactura={setFactura} onUnauthorized={onUnauthorized} />}
-      {ficha?.tipo === 'producto' && <FichaProducto key={ficha.clave} sku={ficha.clave} version={version} onAviso={avisar} onCerrar={cerrarFicha} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />}
+      {ficha?.tipo === 'cliente' && <Protegida key={ficha.clave}><FichaCliente key={ficha.clave} cliente={ficha.clave} onCerrar={cerrarFicha} onProducto={abrirProducto} onIr={ir} onVerFactura={setFactura} onUnauthorized={onUnauthorized} /></Protegida>}
+      {ficha?.tipo === 'producto' && <Protegida key={ficha.clave}><FichaProducto key={ficha.clave} sku={ficha.clave} version={version} onAviso={avisar} onCerrar={cerrarFicha} onCliente={abrirCliente} onProducto={abrirProducto} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} /></Protegida>}
       {pedido && <PreguntaPedidos suelto vendido={[pedido]} onCerrar={(anotado) => { setPedido(null); if (anotado === true) avisar('Pedido anotado.') }} onUnauthorized={onUnauthorized} />}
       {factura && <VerFactura cobro={factura} onCerrar={() => setFactura(null)} onUnauthorized={onUnauthorized} />}
       {confirmacion && <ConfirmModal titulo={confirmacion.titulo} mensaje={confirmacion.mensaje} textoConfirmar={confirmacion.boton} onConfirmar={confirmar} onCancelar={() => setConfirmacion(null)} />}

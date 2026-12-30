@@ -43,7 +43,8 @@ function Factura({ f, onVerFactura }) {
   )
 }
 
-export default function FichaCliente({ cliente, onCerrar, onProducto, onIr, onVerFactura, onUnauthorized }) {
+// Todo lo de un cliente. Es lo mismo en el buscador y en la ficha que se abre desde otra pantalla.
+export function CuerpoCliente({ cliente, onProducto, onIr, onVerFactura, onUnauthorized }) {
   const { datos: d, error, cargando } = useDatos(rutaCliente(cliente), 60, onUnauthorized)
   const [busca, setBusca] = useState('')
   const [todos, setTodos] = useState(false)
@@ -54,16 +55,25 @@ export default function FichaCliente({ cliente, onCerrar, onProducto, onIr, onVe
   const palabras = normal(busca).split(/\s+/).filter(Boolean)
   const encontrados = (d?.productos || []).filter((p) => palabras.every((x) => normal(`${p.nombre} ${p.codigo || ''}`).includes(x)))
   const productos = todos || palabras.length ? encontrados : encontrados.slice(0, 6)
+  if (cargando) return <div className="loading-state">Juntando sus compras…</div>
+  if (error) return <div className="error-state" role="alert">{error}</div>
   return (
-    <Hoja titulo="Ficha de cliente" onCerrar={onCerrar} pie={d?.facturas.length > 0 && <button type="button" className="fp-principal" onClick={() => onIr('historicoproductos', { texto: cliente, campo: 'cliente' })}>Ver todo lo que compró</button>}>
-      {cargando && <div className="loading-state">Juntando sus compras…</div>}
-      {error && <div className="error-state" role="alert">{error}</div>}
-      {d && (
-        <>
+    <div className="ficha-cols">
+      <div className="bs-columna">
+        <div className="bs-tarjeta">
           <div className="fc-nombre"><h2>{d.nombre}</h2>{(d.documento || c?.nrodoc) && <span>{d.documento || `${c.tipodoc || ''} ${c.nrodoc}`}</span>}</div>
           {d.avisos.length > 0 && <p className="fp-falta">No se pudieron leer {d.avisos.join(', ')}. El resto está al día.</p>}
           {d.aviso && <p className="fp-falta">{d.aviso}</p>}
-
+          {d.facturas.length === 0 ? <p className="bs-detalle">No tiene facturas en el último año.</p> : (
+            <>
+              <div className="bs-tres">
+                <div><strong>{plataCorta(d.total)}</strong><span>en el último año</span></div>
+                <div><strong>{d.facturas_cantidad}</strong><span>{d.facturas_cantidad === 1 ? 'factura' : 'facturas'}</span></div>
+                <div><strong>{plataCorta(d.promedio)}</strong><span>por factura</span></div>
+              </div>
+              <Costumbre d={d} />
+            </>
+          )}
           {c && (c.telefono || c.email) && (
             <div className="fc-contacto">
               {c.telefono && <a className="sort-btn" href={`tel:${c.telefono.replace(/[^\d+]/g, '')}`}>📞 {c.telefono}</a>}
@@ -73,53 +83,56 @@ export default function FichaCliente({ cliente, onCerrar, onProducto, onIr, onVe
           )}
           {c && (c.domicilio || c.observaciones) && <p className="fc-datos">{[c.domicilio, c.ciudad].filter(Boolean).join(', ')}{c.observaciones && <><br />{c.observaciones}</>}</p>}
           {c && !c.telefono && !c.email && <p className="mg-nota">Sin teléfono ni mail en Contabilium.</p>}
-
-          {d.facturas.length === 0 ? <div className="empty-state">No tiene facturas en el último año.</div> : (
-            <>
-              <Costumbre d={d} />
-              <section>
-                <h3>Lo que compró, mes a mes</h3>
-                <div className="fc-total"><strong>{plata(d.total)}</strong><span>desde {new Date(`${d.desde}T12:00`).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}, en {d.facturas_cantidad} {d.facturas_cantidad === 1 ? 'factura' : 'facturas'}</span><span>{plata(d.promedio)} por factura, en promedio</span></div>
-                <div className="fc-meses" role="img" aria-label={d.por_mes.map((m) => `${m.mes}: ${plata(m.total)}`).join(', ')}>
-                  {d.por_mes.map((m, i, a) => <div key={m.mes} title={`${mesCorto(m.mes)}: ${plata(m.total)}`}><b>{m.total === tope ? plataCorta(m.total) : ''}</b><i className={i === a.length - 1 ? 'actual' : ''} style={{ height: `${Math.max(0, m.total) / tope * 90}px` }} /><span>{mesCorto(m.mes).slice(0, 3)}</span></div>)}
-                </div>
-              </section>
-
-              {d.dejo_de_llevar.length > 0 && (
-                <section>
-                  <h3>Lo llevaba seguido y dejó</h3>
-                  <p className="mg-nota">Para preguntarle la próxima vez que venga.</p>
-                  <ul className="fc-productos">{d.dejo_de_llevar.map((p) => (
-                    <li key={p.codigo || p.nombre}><button type="button" disabled={!p.codigo} onClick={() => onProducto(p.codigo)}><span><strong>{p.nombre}</strong><small>Lo llevaba cada {dias(p.cada)}. Hace {dias(p.hace)} que no.</small></span></button></li>
-                  ))}</ul>
-                </section>
-              )}
-
-              {d.productos.length > 0 && (
-                <section>
-                  <h3>Qué lleva y a cuánto se lo cobraste</h3>
-                  <p className="mg-nota">El precio es el de la última vez, con IVA. Tocá un producto para abrir su ficha.</p>
-                  {d.productos.length > 6 && <input className="search-input" type="search" placeholder="Buscar entre lo que compró" aria-label="Buscar entre lo que compró" value={busca} onChange={(e) => setBusca(e.target.value)} />}
-                  <ul className="fc-productos">{productos.map((p) => (
-                    <li key={p.codigo || p.nombre}><button type="button" disabled={!p.codigo} onClick={() => onProducto(p.codigo)}>
-                      <span><strong>{p.nombre}</strong><small>{numero(p.unidades)} {p.unidades === 1 ? 'unidad' : 'unidades'} en {p.veces} {p.veces === 1 ? 'compra' : 'compras'}</small></span>
-                      <span className="fc-precio"><b>{plata(p.ultimo_precio)}</b><small>{fechaCorta(p.ultima)}</small></span>
-                    </button></li>
-                  ))}</ul>
-                  {productos.length === 0 && <p className="mg-nota">No compró nada con ese nombre en el último año.</p>}
-                  {!todos && !palabras.length && encontrados.length > 6 && <button type="button" className="fp-enlace" onClick={() => setTodos(true)}>Ver los {encontrados.length}</button>}
-                </section>
-              )}
-
-              <section>
-                <h3>Sus facturas</h3>
-                <ul className="fc-facturas">{d.facturas.slice(0, cuantas).map((f) => <Factura key={f.id} f={f} onVerFactura={onVerFactura} />)}</ul>
-                {d.facturas.length > cuantas && <button type="button" className="fp-enlace" onClick={() => setCuantas(cuantas + 10)}>Ver más facturas</button>}
-              </section>
-            </>
+        </div>
+        {d.facturas.length > 0 && (
+          <section>
+            <h3>Lo que compró, mes a mes</h3>
+            <div className="fc-total"><strong>{plata(d.total)}</strong><span>desde {new Date(`${d.desde}T12:00`).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}, en {d.facturas_cantidad} {d.facturas_cantidad === 1 ? 'factura' : 'facturas'}</span></div>
+            <div className="fc-meses" role="img" aria-label={d.por_mes.map((m) => `${m.mes}: ${plata(m.total)}`).join(', ')}>
+              {d.por_mes.map((m, i, a) => <div key={m.mes} title={`${mesCorto(m.mes)}: ${plata(m.total)}`}><b>{m.total === tope ? plataCorta(m.total) : ''}</b><i className={i === a.length - 1 ? 'actual' : ''} style={{ height: `${Math.max(0, m.total) / tope * 90}px` }} /><span>{mesCorto(m.mes).slice(0, 3)}</span></div>)}
+            </div>
+          </section>
+        )}
+        {d.dejo_de_llevar.length > 0 && (
+          <section>
+            <h3>Lo llevaba seguido y dejó</h3>
+            <p className="mg-nota">Para preguntarle la próxima vez que venga.</p>
+            <ul className="fc-productos">{d.dejo_de_llevar.map((p) => (
+              <li key={p.codigo || p.nombre}><button type="button" disabled={!p.codigo} onClick={() => onProducto(p.codigo, p.nombre)}><span><strong>{p.nombre}</strong><small>Lo llevaba cada {dias(p.cada)}. Hace {dias(p.hace)} que no.</small></span></button></li>
+            ))}</ul>
+          </section>
+        )}
+      </div>
+      {d.facturas.length > 0 && (
+        <div className="bs-columna">
+          {d.productos.length > 0 && (
+            <section>
+              <h3>Qué lleva y a cuánto se lo cobraste</h3>
+              <p className="mg-nota">El precio es el de la última vez, con IVA. Tocá un producto para abrir su ficha.</p>
+              {d.productos.length > 6 && <input className="search-input" type="search" placeholder="Buscar entre lo que compró" aria-label="Buscar entre lo que compró" value={busca} onChange={(e) => setBusca(e.target.value)} />}
+              <ul className="fc-productos">{productos.map((p) => (
+                <li key={p.codigo || p.nombre}><button type="button" disabled={!p.codigo} onClick={() => onProducto(p.codigo, p.nombre)}>
+                  <span><strong>{p.nombre}</strong><small>{numero(p.unidades)} {p.unidades === 1 ? 'unidad' : 'unidades'} en {p.veces} {p.veces === 1 ? 'compra' : 'compras'}</small></span>
+                  <span className="fc-precio"><b>{plata(p.ultimo_precio)}</b><small>{fechaCorta(p.ultima)}</small></span>
+                </button></li>
+              ))}</ul>
+              {productos.length === 0 && <p className="mg-nota">No compró nada con ese nombre en el último año.</p>}
+              {!todos && !palabras.length && encontrados.length > 6 && <button type="button" className="fp-enlace" onClick={() => setTodos(true)}>Ver los {encontrados.length}</button>}
+            </section>
           )}
-        </>
+          <section>
+            <h3>Sus facturas</h3>
+            <ul className="fc-facturas">{d.facturas.slice(0, cuantas).map((f) => <Factura key={f.id} f={f} onVerFactura={onVerFactura} />)}</ul>
+            {d.facturas.length > cuantas && <button type="button" className="fp-enlace" onClick={() => setCuantas(cuantas + 10)}>Ver más facturas</button>}
+            <button type="button" className="fp-enlace" onClick={() => onIr('historicoproductos', { texto: cliente, campo: 'cliente' })}>Buscar en todo lo que compró</button>
+          </section>
+        </div>
       )}
-    </Hoja>
+    </div>
   )
+}
+
+// La misma información, encima de lo que se estaba haciendo (en el celular, desde abajo)
+export default function FichaCliente({ onCerrar, ...resto }) {
+  return <Hoja titulo="Ficha de cliente" onCerrar={onCerrar}><CuerpoCliente {...resto} /></Hoja>
 }
