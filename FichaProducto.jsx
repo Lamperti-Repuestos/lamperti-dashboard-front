@@ -32,7 +32,8 @@ export function CuerpoProducto({ sku, base, version, onAviso, onCliente, onIr, o
     ...separar.datos.grupos.flatMap((g) => g.productos).filter((x) => mismoSku(x.sku, sku) && !x.checked).map((x) => x.cantidad)].reduce((a, b) => a + (b || 0), 0)
   const conReclamo = reclamos.datos?.reclamos?.filter((r) => String(r.sku || '').split(', ').some((x) => mismoSku(x, sku))).length
   const tope = Math.max(1, ...(f?.por_mes || []).map((m) => m.unidades))
-  const dura = d && alcanza(stock, f.unidades_90)
+  const faltaFacturar = d?.sin_facturar?.unidades || 0
+  const dura = d && alcanza(stock, f.unidades_90 + faltaFacturar)
   const [costo, costoAntes] = d?.costos || []
   const sinLeer = (x) => (x.error ? { valor: '?', detalle: 'No se pudo leer' } : { valor: '…', detalle: 'Mirando' })
   return (
@@ -48,7 +49,7 @@ export function CuerpoProducto({ sku, base, version, onAviso, onCliente, onIr, o
             </div>
           )}
           {d?.avisos.length > 0 && <p className="fp-falta">No se pudo leer: {d.avisos.join(', ')}. El resto está al día.</p>}
-          {dura && <div className="fc-costumbre"><strong>El stock alcanza para {dura}.</strong><span>Se facturaron {unidades(f.unidades_90)} en los últimos 90 días.</span></div>}
+          {dura && <div className="fc-costumbre"><strong>El stock alcanza para {dura}.</strong><span>En 90 días se {f.unidades_90 === 1 ? 'facturó' : 'facturaron'} {unidades(f.unidades_90)}{faltaFacturar > 0 ? `, y hay ${numero(faltaFacturar)} más ${faltaFacturar === 1 ? 'vendida' : 'vendidas'} en Mercado Libre sin facturar` : '. No hay ventas de Mercado Libre sin facturar'}.</span></div>}
           {d?.precio_viejo && <button type="button" className="fp-alerta" onClick={() => onIr('preciosproveedor')}><span>El precio quedó viejo: hoy corresponde <strong>{pesos(d.precio_viejo.corresponde)}</strong> ({d.precio_viejo.dif_pct > 0 ? '+' : ''}{numero(d.precio_viejo.dif_pct)}%)</span><span aria-hidden="true">›</span></button>}
           <div className="bs-botones">
             <button type="button" className="fp-principal" disabled={!d} onClick={() => onPedir({ concepto: nombreDe(d, base), codigo: d.sku, cantidad: 1 })}>Pedir al proveedor</button>
