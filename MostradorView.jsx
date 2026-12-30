@@ -3,7 +3,7 @@ import { apiFetch } from './api.js'
 import Modal from './Modal.jsx'
 import PdfVisor from './PdfVisor.jsx'
 import ProbarConexiones from './ProbarConexiones.jsx'
-import { GENERICO, Buscador, Renglones, enviar, pedir, pesos, sumarProducto } from './mostradorComun.jsx'
+import { GENERICO, Buscador, Pantalla, Paso, Renglones, enviar, pedir, pesos, sumarProducto } from './mostradorComun.jsx'
 import { NotasVenta, PreguntaPedidos } from './NotasVenta.jsx'
 import { centavos, repartir } from './repartir.js'
 
@@ -67,10 +67,13 @@ function SelectorCliente({ valor, onCambiar, onUnauthorized }) {
     )
   }
   return (
-    <div className="mo-cliente">
-      <strong>¿A quién va la factura?</strong>
-      <button type="button" className="sort-btn mo-opcion" onClick={() => onCambiar({ final: true })}><span>Consumidor final, sin datos</span><span>B</span></button>
-      <input className="search-input" placeholder="O buscá: nombre, DNI o CUIT" aria-label="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} />
+    <div className="mp-cliente">
+      <div className="mp-opciones">
+        <button type="button" className="mp-opcion" onClick={() => onCambiar({ final: true })}><strong>Consumidor final</strong><span>Sin datos del cliente. Factura B.</span></button>
+        <label className="mp-opcion"><strong>Con los datos del cliente</strong><span>Buscalo por nombre, DNI o CUIT. La letra (A o B) sale sola.</span>
+          <input className="search-input" placeholder="Nombre, DNI o CUIT" aria-label="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+      </div>
       {buscando && <p className="mg-nota">Buscando…</p>}
       {error && <div className="error-state">{error}</div>}
       {res?.clientes.map((c) => (
@@ -142,22 +145,39 @@ function EditorFactura({ cobro, config, emite, notas, notaInicial, onCerrar, onF
     }
   }
 
+  // Lo que falta para poder emitir, en palabras
+  const pendientes = [
+    !cliente && 'Elegir a quién va la factura (paso 1)',
+    cliente?.nuevo && !tipo && 'Elegir la condición de IVA del cliente (paso 1)',
+    cliente?.nuevo && cliente.nuevo.nombre.trim().length < 2 && 'Completar el nombre del cliente (paso 1)',
+    items.length === 0 ? 'Cargar qué vendiste (paso 2)' : falta > 0 ? `Cargar productos por ${pesos(falta / 100)} más (paso 2)` : falta < 0 && `Bajar ${pesos(-falta / 100)}: los productos suman más que lo cobrado (paso 2)`,
+    items.some((x) => !x.concepto.trim() || centavos(x.precio) <= 0) && 'Completar el nombre y el precio de todos los productos (paso 2)',
+    !condicion && 'Elegir la condición de venta (paso 3)',
+  ].filter(Boolean)
+  const nombreCliente = !cliente ? 'Sin elegir' : cliente.final ? 'Consumidor final' : cliente.nuevo ? cliente.nuevo.nombre || 'Cliente nuevo' : cliente.nombre
+
   return (
-    <Modal titulo={`${pesos(cobro.monto)} · ${cobro.tarjeta} ${cobro.numero}`} onCerrar={ocupado ? () => {} : onCerrar} footer={
+    <Pantalla titulo="Hacer la factura" detalle={`Cobro de ${pesos(cobro.monto)} con ${cobro.tarjeta}, transacción ${cobro.numero}`} onVolver={onCerrar} bloqueada={ocupado} resumen={
       <>
-        <button className="sort-btn" onClick={onCerrar} disabled={ocupado}>Cancelar</button>
-        <button className="scan-btn" onClick={facturar} disabled={!listo || ocupado}>{ocupado ? 'Enviando…' : `${emite ? 'Emitir' : 'Probar'} Factura${tipo ? ` ${tipo}` : ''}`}</button>
+        <h3>Así va a salir</h3>
+        <div className="mp-letra"><b>{tipo || '?'}</b><span>{tipo ? `Factura ${tipo}` : 'La letra depende del cliente'}</span></div>
+        <dl>
+          <dt>Cliente</dt><dd>{nombreCliente}</dd>
+          <dt>Pago</dt><dd>{condicion || 'Sin elegir'}</dd>
+          <dt>Productos</dt><dd>{items.length ? items.map((x, i) => <div key={i}>{x.cantidad || 0} × {x.concepto || '…'}</div>) : 'Ninguno'}</dd>
+          <dt>Observaciones</dt><dd>{cobro.tarjeta} {cobro.numero}{observaciones.trim() && ` - ${observaciones.trim()}`}</dd>
+        </dl>
+        <div className="mp-total"><span>Total</span><strong className="mono">{pesos(cobro.monto)}</strong></div>
+        {pendientes.length > 0 && <div className="mp-pendientes"><strong>Para emitirla falta:</strong><ul>{pendientes.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+        {error && <div className="error-state" role="alert">{error}</div>}
+        <button className="scan-btn mp-principal" onClick={facturar} disabled={!listo || ocupado}>{ocupado ? 'Enviando…' : `${emite ? 'Emitir' : 'Probar'} Factura${tipo ? ` ${tipo}` : ''}`}</button>
+        <p className="mg-nota">{emite ? 'Es una factura real. Si después hay un error, se corrige con una nota de crédito.' : 'Modo de prueba: no se emite nada.'}</p>
       </>
     }>
-      <div className="mo-editor">
+      <Paso n={1} titulo="¿A quién va la factura?" listo={!!tipo}>
         <SelectorCliente valor={cliente} onCambiar={setCliente} onUnauthorized={onUnauthorized} />
-        <label className="mg-fecha">Condición de venta
-          <select className="search-input" value={condicion} onChange={(e) => setCondicion(e.target.value)}>
-            <option value="">Elegir…</option>
-            {config.condiciones.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        {config.condiciones.length === 0 && <div className="error-state">Contabilium no devolvió las condiciones de venta. Cerrá esta ventana y recargá la página en un minuto.</div>}
+      </Paso>
+      <Paso n={2} titulo="¿Qué vendiste?" ayuda={`Cargá los productos hasta llegar a ${pesos(cobro.monto)}, que es lo que se cobró.`} listo={falta === 0 && items.length > 0}>
         {nota ? (
           <div className="mo-cliente"><div className="mo-fila mo-entre">
             <span>📝 Productos de la notita {nota.titulo && <strong>«{nota.titulo}»</strong>}{nota.suma !== monto && <span className="mg-sku"> · sumaba {pesos(nota.suma / 100)}, repartí la diferencia</span>}</span>
@@ -192,7 +212,7 @@ function EditorFactura({ cobro, config, emite, notas, notaInicial, onCerrar, onF
         )}
         <Renglones items={items} setItems={setItems} />
         <div className={`mo-falta ${falta === 0 ? 'ok' : ''}`} role="status">
-          {falta === 0 ? `Suma justo ${pesos(cobro.monto)}` : falta > 0 ? `Faltan ${pesos(falta / 100)}` : `Te pasaste por ${pesos(-falta / 100)}`}
+          {falta === 0 ? `✓ Suma justo ${pesos(cobro.monto)}` : falta > 0 ? `Faltan ${pesos(falta / 100)}` : `Te pasaste por ${pesos(-falta / 100)}`}
         </div>
         {falta > 0 && (
           <button className="mo-generico" onClick={() => setItems([...items.filter((x) => x.concepto !== GENERICO || x.id_concepto), { concepto: GENERICO, cantidad: '1', iva: '21',
@@ -200,13 +220,21 @@ function EditorFactura({ cobro, config, emite, notas, notaInicial, onCerrar, onF
             {items.length ? `Completar los ${pesos(falta / 100)} que faltan con «${GENERICO}»` : `Seguir sin detallar («${GENERICO}» × 1)`}
           </button>
         )}
-        <label className="mo-obs">Observaciones: <span className="mono">{cobro.tarjeta} {cobro.numero}</span>
-          <input className="search-input" placeholder="Agregar algo más (patente, referencia…)" aria-label="Observaciones" maxLength={200} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+      </Paso>
+      <Paso n={3} titulo="Pago y observaciones" ayuda="Ya viene completo con los datos del posnet. Cambialo solo si hace falta." listo={!!condicion}>
+        <label className="mp-campo">Condición de venta
+          <select className="search-input" value={condicion} onChange={(e) => setCondicion(e.target.value)}>
+            <option value="">Elegir…</option>
+            {config.condiciones.map((c) => <option key={c}>{c}</option>)}
+          </select>
         </label>
-        {generica && <p className="mg-nota">Sin detalle: no descuenta stock ni queda registrado qué se vendió.</p>}
-        {error && <div className="error-state">{error}</div>}
-      </div>
-    </Modal>
+        {config.condiciones.length === 0 && <div className="error-state">Contabilium no devolvió las condiciones de venta. Volvé y recargá la página en un minuto.</div>}
+        <label className="mp-campo">Observaciones
+          <span className="mg-nota">Siempre arranca con «{cobro.tarjeta} {cobro.numero}». Acá podés agregar algo más.</span>
+          <input className="search-input" placeholder="Patente, referencia… (opcional)" aria-label="Observaciones" maxLength={200} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+        </label>
+      </Paso>
+    </Pantalla>
   )
 }
 
@@ -256,6 +284,23 @@ function VerFactura({ cobro, onCerrar, onUnauthorized }) {
       {pdf && <div className="mo-pdf"><PdfVisor datos={pdf.bytes} /></div>}
       {pdf && <iframe ref={marco} src={pdf.url} title="Factura para imprimir" className="mo-marco" />}
     </Modal>
+  )
+}
+
+// Tres pasos para quien lo usa por primera vez. Se puede ocultar (queda recordado en este dispositivo).
+function ComoFunciona() {
+  const [visible, setVisible] = useState(() => { try { return localStorage.getItem('mostrador_ayuda') !== 'no' } catch { return true } })
+  const cambiar = (v) => { setVisible(v); try { localStorage.setItem('mostrador_ayuda', v ? 'si' : 'no') } catch { /* sin guardar: vuelve a aparecer */ } }
+  if (!visible) return <button className="mo-generico" onClick={() => cambiar(true)}>¿Cómo funciona?</button>
+  return (
+    <div className="mp-ayuda">
+      <ol>
+        <li><strong>Anotá la venta</strong><span>Tocá «Nueva venta» y cargá lo que se lleva el cliente.</span></li>
+        <li><strong>Cobrá</strong><span>Con tarjeta, pasala por el posnet: el cobro aparece solo en la lista de abajo.</span></li>
+        <li><strong>Facturá</strong><span>Tocá «Facturar» en ese cobro. Los productos ya vienen cargados.</span></li>
+      </ol>
+      <button className="sort-btn" onClick={() => cambiar(false)}>Ocultar</button>
+    </div>
   )
 }
 
@@ -341,7 +386,8 @@ export default function MostradorView({ onUnauthorized }) {
       {error && <div className="error-state">Error: {error}</div>}
       {mensaje && <div className={mensaje.startsWith('Error') ? 'error-state' : 'mg-aviso'} role="status">{mensaje}{emitida?.id_comprobante && !mensaje.startsWith('Error') && <> <button className="scan-btn" onClick={() => setViendo(emitida)}>🖨 Imprimir</button></>}</div>}
       {stock && <div className="mg-aviso">Stock en Contabilium, antes → después: {stock.join(' · ')}</div>}
-      <NotasVenta notas={notas} setNotas={setNotas} version={version} onVendido={setPreguntar} onUnauthorized={onUnauthorized} />
+      <ComoFunciona />
+      <NotasVenta notas={notas} setNotas={setNotas} version={version} onVendido={(v) => { setEmitida(null); setMensaje(null); setPreguntar(v) }} onUnauthorized={onUnauthorized} />
       {!data && !error && <div className="loading-state">Cargando…</div>}
       {r && (
         <div className="hist-kpis">
@@ -392,7 +438,7 @@ export default function MostradorView({ onUnauthorized }) {
         </div>
       )}
       {editando && config && <EditorFactura cobro={editando} config={config} emite={data?.emite} notas={notas.filter((n) => n.items.length > 0)} notaInicial={notaDe(editando)} onCerrar={() => setEditando(null)} onFacturar={(f) => facturar(editando, f)} onUnauthorized={onUnauthorized} />}
-      {preguntar && <PreguntaPedidos vendido={preguntar} onCerrar={() => { setPreguntar(null); setVersion((v) => v + 1) }} onUnauthorized={onUnauthorized} />}
+      {preguntar && <PreguntaPedidos vendido={preguntar} aviso={emitida && <div className="mg-aviso mp-exito"><span>✓ Factura {emitida.tipo_fc?.slice(-1)} {emitida.numero_factura} emitida.</span>{emitida.id_comprobante && <button className="scan-btn" onClick={() => setViendo(emitida)}>🖨 Imprimir factura</button>}</div>} onCerrar={() => { setPreguntar(null); setVersion((v) => v + 1) }} onUnauthorized={onUnauthorized} />}
       {viendo && <VerFactura cobro={viendo} onCerrar={() => setViendo(null)} onUnauthorized={onUnauthorized} />}
       <details>
         <summary style={{ cursor: 'pointer', color: 'var(--gray-muted)' }}>Conexión con Clover</summary>
