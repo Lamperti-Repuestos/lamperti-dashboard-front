@@ -5,6 +5,7 @@ import FichaCliente from './FichaCliente.jsx'
 import FichaProducto from './FichaProducto.jsx'
 import { VerFactura } from './MostradorView.jsx'
 import { PreguntaPedidos } from './NotasVenta.jsx'
+import Zarigueya from './Zarigueya.jsx'
 import { AbrirFicha, olvidarFicha } from './fichaComun.jsx'
 import { ARRIBA, ENTRADA_DE, MENU } from './marco.js'
 import logo70 from './logo-70.webp'
@@ -129,6 +130,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
       {pedido && <PreguntaPedidos suelto vendido={[pedido]} onCerrar={(anotado) => { setPedido(null); if (anotado === true) avisar('Pedido anotado.') }} onUnauthorized={onUnauthorized} />}
       {factura && <VerFactura cobro={factura} onCerrar={() => setFactura(null)} onUnauthorized={onUnauthorized} />}
       {confirmacion && <ConfirmModal titulo={confirmacion.titulo} mensaje={confirmacion.mensaje} textoConfirmar={confirmacion.boton} onConfirmar={confirmar} onCancelar={() => setConfirmacion(null)} />}
+      <Zarigueya />
       {aviso && <div className="mn-cartel" role="status">{aviso}</div>}
     </>
   )
