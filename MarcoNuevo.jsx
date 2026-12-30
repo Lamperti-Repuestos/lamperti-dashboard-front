@@ -133,7 +133,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
       {pedido && <PreguntaPedidos suelto vendido={[pedido]} onCerrar={(anotado) => { setPedido(null); if (anotado === true) avisar('Pedido anotado.') }} onUnauthorized={onUnauthorized} />}
       {factura && <VerFactura cobro={factura} onCerrar={() => setFactura(null)} onUnauthorized={onUnauthorized} />}
       {confirmacion && <ConfirmModal titulo={confirmacion.titulo} mensaje={confirmacion.mensaje} textoConfirmar={confirmacion.boton} onConfirmar={confirmar} onCancelar={() => setConfirmacion(null)} />}
-      <Zarigueya />
+      <Zarigueya onUnauthorized={onUnauthorized} />
       {aviso && <div className="mn-cartel" role="status">{aviso}</div>}
     </>
   )
