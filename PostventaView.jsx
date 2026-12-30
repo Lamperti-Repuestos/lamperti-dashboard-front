@@ -77,12 +77,12 @@ function diasRestantes(fechaISO) {
   return Math.ceil(dif / (1000 * 60 * 60 * 24))
 }
 
-export default function PostventaView({ onUnauthorized }) {
+export default function PostventaView({ onUnauthorized, busquedaInicial = null }) {
   const [reclamos, setReclamos] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [filtroEstado, setFiltroEstado] = useState('opened')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(busquedaInicial?.texto || '')
 
   const [abiertoId, setAbiertoId] = useState(null)
   const [detalle, setDetalle] = useState(null)

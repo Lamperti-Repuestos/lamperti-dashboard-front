@@ -62,10 +62,10 @@ function descargarCsv(lineas, desde, hasta) {
   URL.revokeObjectURL(url)
 }
 
-export default function HistoricoProductosView({ onUnauthorized }) {
-  const [cliente, setCliente] = useState('')
-  const [producto, setProducto] = useState('')
-  const [desde, setDesde] = useState(haceDiasISO(30))
+export default function HistoricoProductosView({ onUnauthorized, busquedaInicial = null }) {
+  const [cliente, setCliente] = useState(busquedaInicial?.campo === 'cliente' ? busquedaInicial.texto : '')
+  const [producto, setProducto] = useState(busquedaInicial?.campo === 'producto' ? busquedaInicial.texto : '')
+  const [desde, setDesde] = useState(haceDiasISO(busquedaInicial ? 90 : 30))
   const [hasta, setHasta] = useState(hoyISO())
   const [orden, setOrden] = useState('fecha')
   const [desc, setDesc] = useState(true)

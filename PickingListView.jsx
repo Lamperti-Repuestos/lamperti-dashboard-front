@@ -126,7 +126,7 @@ function ordenarEntradas(filtrado) {
   return entradas
 }
 
-export default function PickingListView({ onUnauthorized }) {
+export default function PickingListView({ onUnauthorized, busquedaInicial = null }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -137,7 +137,7 @@ export default function PickingListView({ onUnauthorized }) {
   const [onlyChecked, setOnlyChecked] = useState(false)
   const [onlyFaltantes, setOnlyFaltantes] = useState(false)
   const [mostrarCortes, setMostrarCortes] = useState(false)
-  const [busqueda, setBusqueda] = useState('')
+  const [busqueda, setBusqueda] = useState(busquedaInicial?.texto || '')
   const [escuchando, setEscuchando] = useState(false)
   const [avisoVoz, setAvisoVoz] = useState(null)
   const [mostrarDiagnostico, setMostrarDiagnostico] = useState(false)

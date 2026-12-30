@@ -30,6 +30,7 @@ import ControlRemitosView from './ControlRemitosView.jsx'
 import FacturacionVentasView from './FacturacionVentasView.jsx'
 import HistoricoFacturasView from './HistoricoFacturasView.jsx'
 import HistoricoProductosView from './HistoricoProductosView.jsx'
+import MarcoNuevo from './MarcoNuevo.jsx'
 import LoginForm from './LoginForm.jsx'
 import GagSancor, { gagSancorVigente } from './GagSancor.jsx'
 import { getAuthHeader, clearAuthHeader, apiFetch } from './api.js'
@@ -96,8 +97,20 @@ const GRUPO_POR_VISTA = Object.fromEntries(
   GRUPOS.flatMap((g) => g.vistas.map((v) => [v.id, g.id]))
 )
 
+// En el 2.0 cada pantalla tiene su enlace (…/#/picking), así funciona el botón Atrás y se puede pasar o guardar
+const vistaDelEnlace = () => {
+  const v = window.location.hash.replace(/^#\//, '')
+  return VIEWS.includes(v) ? v : null
+}
+
 export default function App() {
+  const [marco, setMarco] = useState(() => (localStorage.getItem('dashboard_marco') === 'nuevo' ? 'nuevo' : 'clasico'))
+  const [busqueda, setBusqueda] = useState(null) // { texto, campo, n }: lo que se escribió en el buscador general, para la pantalla que se abre
+  const nroBusqueda = useRef(0)
+
   const [view, setView] = useState(() => {
+    const enlace = vistaDelEnlace()
+    if (localStorage.getItem('dashboard_marco') === 'nuevo' && enlace) return enlace
     const guardada = localStorage.getItem('dashboard_view')
     return VIEWS.includes(guardada) ? guardada : 'resumen'
   })
@@ -135,6 +148,31 @@ export default function App() {
     setView(nuevaVista)
     setGrupoAbierto(GRUPO_POR_VISTA[nuevaVista] || null)
   }
+  const irConBusqueda = (vista, b = null) => {
+    nroBusqueda.current += 1
+    setBusqueda(b ? { ...b, n: nroBusqueda.current } : null)
+    irA(vista)
+    window.scrollTo(0, 0)
+  }
+  const cambiarMarco = (m) => {
+    localStorage.setItem('dashboard_marco', m)
+    if (m === 'clasico') window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    setMarco(m)
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    if (marco !== 'nuevo') return
+    const enlace = `#/${view}`
+    if (window.location.hash === enlace) return
+    // El primer enlace reemplaza (si no, Atrás volvería a la misma pantalla); los demás se suman al historial
+    window.history[vistaDelEnlace() ? 'pushState' : 'replaceState'](null, '', enlace)
+  }, [view, marco])
+  useEffect(() => {
+    if (marco !== 'nuevo') return undefined
+    const volver = () => { const v = vistaDelEnlace(); if (v) { setBusqueda(null); irA(v) } }
+    window.addEventListener('popstate', volver)
+    return () => window.removeEventListener('popstate', volver)
+  }, [marco])
   const [authed, setAuthed] = useState(null) // null = todavía chequeando
   const [mostrarGag, setMostrarGag] = useState(gagSancorVigente)
 
@@ -219,6 +257,53 @@ export default function App() {
     return <LoginForm onSuccess={() => setAuthed(true)} />
   }
 
+  const pantalla = (
+    <>
+      {view === 'resumen' && <ResumenView onUnauthorized={handleUnauthorized} onIrA={irA} />}
+      {view === 'subagente' && <SubagenteView onUnauthorized={handleUnauthorized} />}
+      {view === 'picking' && <PickingListView key={busqueda?.n} busquedaInicial={busqueda} onUnauthorized={handleUnauthorized} />}
+      {view === 'publications' && <PublicationsView key={busqueda?.n} busquedaInicial={busqueda} onUnauthorized={handleUnauthorized} />}
+      {view === 'altarapida' && <AltaRapidaView onUnauthorized={handleUnauthorized} />}
+      {view === 'publicador' && <PublicadorView onUnauthorized={handleUnauthorized} />}
+      {view === 'precioadicional' && <PrecioAdicionalView onUnauthorized={handleUnauthorized} />}
+      {view === 'preciosproveedor' && <PreciosProveedorView onUnauthorized={handleUnauthorized} />}
+      {view === 'stock' && <StockView onUnauthorized={handleUnauthorized} />}
+      {view === 'full' && <FullView onUnauthorized={handleUnauthorized} />}
+      {view === 'pedidos' && <PedidosFullView onUnauthorized={handleUnauthorized} />}
+      {view === 'control' && <ControlEmbalajeView onUnauthorized={handleUnauthorized} />}
+      {view === 'cotejo' && <CotejoPackingListView onUnauthorized={handleUnauthorized} />}
+      {view === 'logistica' && <LogisticaView onUnauthorized={handleUnauthorized} />}
+      {view === 'notas' && <NotasView onUnauthorized={handleUnauthorized} />}
+      {view === 'devoluciones' && <DevolucionesProveedoresView onUnauthorized={handleUnauthorized} />}
+      {view === 'experiencia' && <ExperienciaView onUnauthorized={handleUnauthorized} />}
+      {view === 'pedidor' && <PedidorView onUnauthorized={handleUnauthorized} />}
+      {view === 'facturasestado' && <FacturasEstadoView onUnauthorized={handleUnauthorized} />}
+      {view === 'controlremitos' && <ControlRemitosView onUnauthorized={handleUnauthorized} />}
+      {view === 'facturacionventas' && <FacturacionVentasView key={busqueda?.n} busquedaInicial={busqueda} onUnauthorized={handleUnauthorized} />}
+      {view === 'historicofacturas' && <HistoricoFacturasView onUnauthorized={handleUnauthorized} />}
+      {view === 'historicoproductos' && <HistoricoProductosView key={busqueda?.n} busquedaInicial={busqueda} onUnauthorized={handleUnauthorized} />}
+      {view === 'postventa' && <PostventaView key={busqueda?.n} busquedaInicial={busqueda} onUnauthorized={handleUnauthorized} />}
+      {view === 'metricas' && <MetricasView onUnauthorized={handleUnauthorized} />}
+      {view === 'publicidad' && <PublicidadView onUnauthorized={handleUnauthorized} />}
+      {view === 'costos' && <CostosView onUnauthorized={handleUnauthorized} />}
+      {view === 'mostrador' && <MostradorView onUnauthorized={handleUnauthorized} />}
+      {view === 'margenes' && <MargenesView onUnauthorized={handleUnauthorized} />}
+      {view === 'ventasfull' && <VentasFullView onUnauthorized={handleUnauthorized} />}
+    </>
+  )
+
+  if (marco === 'nuevo') {
+    return (
+      <>
+        <MarcoNuevo view={view} onIr={irConBusqueda} tema={tema} onTema={() => setTema((t) => (t === 'oscuro' ? 'claro' : 'oscuro'))}
+          onTutorial={() => setMostrarTutorial(true)} onSalir={handleLogout} onClasico={() => cambiarMarco('clasico')} onUnauthorized={handleUnauthorized}>
+          <div className="view-wrap">{pantalla}</div>
+        </MarcoNuevo>
+        {mostrarTutorial && <TutorialView onCerrar={cerrarTutorial} nuevo />}
+      </>
+    )
+  }
+
   return (
     <>
       <header className="header">
@@ -226,6 +311,7 @@ export default function App() {
           <img src={logo70} alt="Lamperti 70° Aniversario" className="header-logo" />
           <div className="header-text">
             <h1>Dashboard</h1>
+            <button className="probar-nuevo" onClick={() => cambiarMarco('nuevo')}>✨ Probar Miguelito 2.0</button>
           </div>
           <button
             className={`view-tab header-ayuda ${view === 'subagente' ? 'active' : ''}`}
@@ -288,36 +374,7 @@ export default function App() {
       </header>
 
       <div className="view-wrap" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-        {view === 'resumen' && <ResumenView onUnauthorized={handleUnauthorized} onIrA={irA} />}
-        {view === 'subagente' && <SubagenteView onUnauthorized={handleUnauthorized} />}
-        {view === 'picking' && <PickingListView onUnauthorized={handleUnauthorized} />}
-        {view === 'publications' && <PublicationsView onUnauthorized={handleUnauthorized} />}
-        {view === 'altarapida' && <AltaRapidaView onUnauthorized={handleUnauthorized} />}
-        {view === 'publicador' && <PublicadorView onUnauthorized={handleUnauthorized} />}
-        {view === 'precioadicional' && <PrecioAdicionalView onUnauthorized={handleUnauthorized} />}
-        {view === 'preciosproveedor' && <PreciosProveedorView onUnauthorized={handleUnauthorized} />}
-        {view === 'stock' && <StockView onUnauthorized={handleUnauthorized} />}
-        {view === 'full' && <FullView onUnauthorized={handleUnauthorized} />}
-        {view === 'pedidos' && <PedidosFullView onUnauthorized={handleUnauthorized} />}
-        {view === 'control' && <ControlEmbalajeView onUnauthorized={handleUnauthorized} />}
-        {view === 'cotejo' && <CotejoPackingListView onUnauthorized={handleUnauthorized} />}
-        {view === 'logistica' && <LogisticaView onUnauthorized={handleUnauthorized} />}
-        {view === 'notas' && <NotasView onUnauthorized={handleUnauthorized} />}
-        {view === 'devoluciones' && <DevolucionesProveedoresView onUnauthorized={handleUnauthorized} />}
-        {view === 'experiencia' && <ExperienciaView onUnauthorized={handleUnauthorized} />}
-        {view === 'pedidor' && <PedidorView onUnauthorized={handleUnauthorized} />}
-        {view === 'facturasestado' && <FacturasEstadoView onUnauthorized={handleUnauthorized} />}
-        {view === 'controlremitos' && <ControlRemitosView onUnauthorized={handleUnauthorized} />}
-        {view === 'facturacionventas' && <FacturacionVentasView onUnauthorized={handleUnauthorized} />}
-        {view === 'historicofacturas' && <HistoricoFacturasView onUnauthorized={handleUnauthorized} />}
-        {view === 'historicoproductos' && <HistoricoProductosView onUnauthorized={handleUnauthorized} />}
-        {view === 'postventa' && <PostventaView onUnauthorized={handleUnauthorized} />}
-        {view === 'metricas' && <MetricasView onUnauthorized={handleUnauthorized} />}
-        {view === 'publicidad' && <PublicidadView onUnauthorized={handleUnauthorized} />}
-        {view === 'costos' && <CostosView onUnauthorized={handleUnauthorized} />}
-        {view === 'mostrador' && <MostradorView onUnauthorized={handleUnauthorized} />}
-        {view === 'margenes' && <MargenesView onUnauthorized={handleUnauthorized} />}
-        {view === 'ventasfull' && <VentasFullView onUnauthorized={handleUnauthorized} />}
+        {pantalla}
       </div>
 
       {mostrarTutorial && <TutorialView onCerrar={cerrarTutorial} />}

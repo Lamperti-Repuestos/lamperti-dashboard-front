@@ -101,15 +101,15 @@ const FilaVenta = memo(function FilaVenta({ v, marcada, bloqueoLote, ocupado, pr
   )
 })
 
-export default function FacturacionVentasView({ onUnauthorized }) {
+export default function FacturacionVentasView({ onUnauthorized, busquedaInicial = null }) {
   const [data, setData] = useState(null)
   const [revision, setRevision] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
-  const [dias, setDias] = useState(7)
-  const [filtro, setFiltro] = useState('pendientes')
-  const [busquedaTexto, setBusquedaTexto] = useState('')
-  const [busqueda, setBusqueda] = useState('')
+  const [dias, setDias] = useState(busquedaInicial ? 30 : 7)
+  const [filtro, setFiltro] = useState(busquedaInicial ? 'todas' : 'pendientes')
+  const [busquedaTexto, setBusquedaTexto] = useState(busquedaInicial?.texto || '')
+  const [busqueda, setBusqueda] = useState(busquedaInicial?.texto || '')
   const [recarga, setRecarga] = useState(0)
   const [tipoFc, setTipoFc] = useState('') // '' | 'FCA' | 'FCB'
   const [montoMin, setMontoMin] = useState('')

@@ -11,11 +11,11 @@ function formatPrice(value) {
   }).format(value)
 }
 
-export default function PublicationsView({ onUnauthorized }) {
+export default function PublicationsView({ onUnauthorized, busquedaInicial = null }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(busquedaInicial?.texto || '')
   const [mostrarEasterEgg, setMostrarEasterEgg] = useState(false)
   const [statusFilter, setStatusFilter] = useState('all')
   const [soloSinStock, setSoloSinStock] = useState(false)

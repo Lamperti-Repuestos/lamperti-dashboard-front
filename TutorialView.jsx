@@ -12,6 +12,7 @@ const SECCIONES = [
       {
         titulo: 'Cómo está organizado',
         texto: 'Arriba tenés "Resumen" (la foto del día) y tres categorías: OPERACIÓN (el trabajo diario), POSTVENTA (reclamos y devoluciones) y DATOS (métricas y publicidad). Tocás una categoría y se despliegan sus pantallas abajo.',
+        textoNuevo: 'A la izquierda está el menú, ordenado por tipo de trabajo: vender, despachar, facturar, comprar. Si una pantalla tiene varias partes, aparecen como pestañas arriba. Con el buscador encontrás un producto, una venta o una pantalla (también con la tecla /). En el celular, el menú se abre con ☰.',
       },
       {
         titulo: 'Se acuerda dónde estabas',
@@ -251,7 +252,7 @@ const SECCIONES = [
   },
 ]
 
-export default function TutorialView({ onCerrar }) {
+export default function TutorialView({ onCerrar, nuevo = false }) {
   const [seccionIdx, setSeccionIdx] = useState(0)
   const [pasoIdx, setPasoIdx] = useState(0)
   const [mostrarIndice, setMostrarIndice] = useState(false)
@@ -327,7 +328,7 @@ export default function TutorialView({ onCerrar }) {
           <div className="tutorial-cuerpo">
             <div className="tutorial-seccion-label">{seccion.titulo}</div>
             <h2 className="tutorial-titulo">{paso.titulo}</h2>
-            <p className="tutorial-texto">{paso.texto}</p>
+            <p className="tutorial-texto">{(nuevo && paso.textoNuevo) || paso.texto}</p>
           </div>
         )}
 
