@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { enviar, pedir } from './mostradorComun.jsx'
 
-// Juegos escondidos (2.0). Viven en public/ y se bajan recién cuando se abren. Los fuentes de Hecatombe están en juegos/hecatombe.
-const JUEGOS = { zarigueya: { archivo: '/zarigueya.html', nombre: 'Operación Garrafa' }, hecatombe: { archivo: '/hecatombe.html', nombre: 'Hecatombe' } }
+// Juegos escondidos (2.0). Viven en public/ y se bajan recién cuando se abren. Los fuentes de Lamper Street Fighter (se abre con «hecatombe») están en juegos/hecatombe.
+const JUEGOS = { zarigueya: { archivo: '/zarigueya.html', nombre: 'Operación Garrafa' }, hecatombe: { archivo: '/hecatombe.html', nombre: 'Lamper Street Fighter' } }
 const normalizar = (s) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 export default function JuegosEscondidos({ onUnauthorized }) {
