@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { apiFetch } from './api.js'
 import ImageLightbox from './ImageLightbox.jsx'
+import { AbrirFicha } from './fichaComun.jsx'
 import { escucharUnaVez, extraerComandoFiltro, extraerComandoMarcar, hablar } from './voz.js'
 
 const REFRESH_MS = 3 * 60 * 1000 // se actualiza sola cada 3 minutos
@@ -12,9 +13,11 @@ const TIPO_LABELS = {
 }
 
 function ItemRow({ item, onToggleChecked, onToggleFaltante, onZoom }) {
+  const abrirFicha = useContext(AbrirFicha) // solo en el 2.0
+  const conFicha = abrirFicha && item.sku && item.sku !== '-'
   return (
     <div
-      className={`pick-row ${item.checked ? 'pick-row-checked' : ''} ${item.faltante ? 'pick-row-faltante' : ''}`}
+      className={`pick-row ${item.checked ? 'pick-row-checked' : ''} ${item.faltante ? 'pick-row-faltante' : ''} ${conFicha ? 'pick-row-con-ficha' : ''}`}
     >
       <input
         type="checkbox"
@@ -31,6 +34,8 @@ function ItemRow({ item, onToggleChecked, onToggleFaltante, onZoom }) {
           onClick={() => onZoom(item.foto_grande || item.foto_url)}
         />
       )}
+      {/* En la otra punta del tilde, para no tocarla sin querer al separar */}
+      {conFicha && <button type="button" className="pick-ficha" aria-label={`Ficha de ${item.title}`} onClick={() => abrirFicha(item.sku)}>{item.faltante ? 'Pedir o pausar ›' : 'Ficha ›'}</button>}
       <div className="pick-title">
         {item.title}
         <span className="id-cell mono">SKU: {item.sku}</span>

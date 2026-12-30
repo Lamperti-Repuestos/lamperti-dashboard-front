@@ -4,7 +4,7 @@ import ConfirmModal from './ConfirmModal.jsx'
 import FichaProducto from './FichaProducto.jsx'
 import { VerFactura } from './MostradorView.jsx'
 import { PreguntaPedidos } from './NotasVenta.jsx'
-import { olvidarFicha } from './fichaComun.jsx'
+import { AbrirFicha, olvidarFicha } from './fichaComun.jsx'
 import { ARRIBA, ENTRADA_DE, MENU } from './marco.js'
 import logo70 from './logo-70.webp'
 
@@ -105,7 +105,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
             {pestañas.map(([id, nombre]) => <button key={id} type="button" className={view === id ? 'activo' : ''} aria-current={view === id ? 'page' : undefined} onClick={() => ir(id)}>{nombre}</button>)}
           </nav>
         )}
-        <Protegida key={view}>{children}</Protegida>
+        <AbrirFicha.Provider value={setFicha}><Protegida key={view}>{children}</Protegida></AbrirFicha.Provider>
       </main>
 
       <nav className="mn-abajo" aria-label="Accesos rápidos">

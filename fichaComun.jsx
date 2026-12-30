@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useEffect, useRef, useState } from 'react'
 import { enviar, pedir } from './mostradorComun.jsx'
 
 // Lo que comparten el buscador general y la ficha de producto (Miguelito 2.0)
@@ -7,6 +7,9 @@ export const plataCorta = (n) => (Math.abs(n) >= 1e6 ? `$ ${new Intl.NumberForma
 export const numero = (n) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(n)
 export const fechaCorta = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00` : iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '') : '')
 export const mismoSku = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase()
+
+// Abre la ficha de un SKU desde cualquier pantalla. En el clásico no hay ficha: vale null y las pantallas no muestran el botón.
+export const AbrirFicha = createContext(null)
 
 // Pedidos que se reaprovechan un rato: lo mismo se muestra en la tarjeta, en la ficha y al volver a buscar
 const guardados = new Map()

@@ -2071,3 +2071,10 @@ button.fp-alerta { cursor: pointer; }
   .bs-otros { margin-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .fp { animation: none; } }
+
+/* Ficha desde Para separar (2.0): en el celular, arriba a la derecha del renglón; en la compu, al final */
+.pick-ficha { flex: none; min-height: 44px; margin-left: auto; padding: 0 14px; border: 1px solid var(--gray-line); background: var(--card-bg); color: var(--charcoal); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.pick-ficha:hover { border-color: var(--navy); }
+.pick-row-faltante .pick-ficha { border-color: #FFE600; background: #FFE600; color: #1A2B6B; }
+@media (max-width: 699px) { .pick-row-con-ficha .pick-title { flex-basis: 100%; } }
+@media (min-width: 700px) { .pick-ficha { order: 5; margin-left: 0; } }
