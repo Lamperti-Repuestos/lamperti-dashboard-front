@@ -28,6 +28,8 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
   const actual = ENTRADA_DE[view]
   const [abiertos, setAbiertos] = useState(() => (actual ? [actual.grupo.id] : ['despachar']))
   const [menu, setMenu] = useState(false) // celular: menú desplegado
+  const [oculto, setOculto] = useState(() => { try { return localStorage.getItem('mn_menu_oculto') === 'si' } catch { return false } }) // compu: menú escondido
+  const alternarMenu = () => { const o = !oculto; setOculto(o); try { localStorage.setItem('mn_menu_oculto', o ? 'si' : 'no') } catch { /* sin guardar */ } }
   const [fichas, setFichas] = useState([]) // las abiertas, una sobre otra: de un cliente se pasa a un producto y al cerrar se vuelve al cliente
   const ficha = fichas[fichas.length - 1]
   const abrirFicha = (tipo) => (clave) => setFichas((f) => [...f, { tipo, clave }])
@@ -67,7 +69,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
   return (
     <>
       {menu && <div className="mn-fondo" onClick={() => setMenu(false)} />}
-      <aside className={`mn-lateral ${menu ? 'abierto' : ''}`}>
+      <aside id="mn-lateral" className={`mn-lateral ${menu ? 'abierto' : ''} ${oculto ? 'oculto' : ''}`}>
         <div className="mn-marca"><img src={logo70} alt="Lamperti 70° Aniversario" /><strong>Miguelito</strong><span>2.0</span></div>
         <nav aria-label="Menú principal">
           {MENU.map((g) => {
@@ -97,14 +99,15 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
         </div>
       </aside>
 
-      <header className="mn-arriba">
+      <header className={`mn-arriba ${oculto ? 'ancho' : ''}`}>
+        <button type="button" className="sort-btn mn-alternar" aria-expanded={!oculto} aria-controls="mn-lateral" title={oculto ? 'Mostrar el menú' : 'Ocultar el menú'} aria-label={oculto ? 'Mostrar el menú' : 'Ocultar el menú'} onClick={alternarMenu}><span aria-hidden="true">{oculto ? '☰' : '«'}</span></button>
         <BuscadorGeneral version={version} onIr={ir} onFicha={abrirProducto} onFichaCliente={abrirCliente} onPedir={setPedido} onVerFactura={setFactura} onAviso={avisar} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />
         {ARRIBA.map(([id, nombre, icono]) => (
           <button key={id} type="button" className={`sort-btn mn-acceso ${view === id ? 'active-outline' : ''}`} aria-label={nombre} aria-current={view === id ? 'page' : undefined} onClick={() => ir(id)}>{icono} <span>{nombre}</span></button>
         ))}
       </header>
 
-      <main className="mn-contenido">
+      <main className={`mn-contenido ${oculto ? 'ancho' : ''}`}>
         {pestañas && (
           <nav className="mn-pestañas" aria-label={actual.entrada.nombre}>
             <strong>{actual.entrada.nombre}</strong>

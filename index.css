@@ -2117,3 +2117,15 @@ button.fp-alerta { cursor: pointer; }
 .bs-facturas small { margin-top: 4px; }
 .bs-facturas li { padding: 8px 0; }
 .bs-facturas li:first-child { border-top: 0; }
+
+/* Ocultar el menú en la compu (en el celular ya se abre y se cierra con ☰ Menú) */
+.mn-alternar { display: none; }
+@media (min-width: 901px) {
+  .mn-alternar { display: grid; place-items: center; flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 18px; }
+  .mn-lateral { transition: transform 0.18s, visibility 0.18s; }
+  .mn-lateral.oculto { transform: translateX(-100%); visibility: hidden; }
+  .mn-arriba, .mn-contenido { transition: left 0.18s, margin-left 0.18s; }
+  .mn-arriba.ancho { left: 0; }
+  .mn-contenido.ancho { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .mn-lateral, .mn-arriba, .mn-contenido { transition: none; } }
