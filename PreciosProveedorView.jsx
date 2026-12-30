@@ -12,9 +12,12 @@ const CAMBIO_GRANDE = 30
 
 const PESTANIAS = [
   { id: 'viejo', texto: 'Precio viejo', cuenta: 'viejos' },
+  { id: 'dudoso', texto: '¿Es el mismo producto?', cuenta: 'dudosos' },
   { id: 'combo_aumento', texto: 'Combos a revisar', cuenta: 'combos' },
   { id: 'no_encontrado', texto: 'No encontrados', cuenta: 'no_encontrados' },
 ]
+
+const ORIGEN = { codigo_proveedor: 'del campo Código de proveedor', observaciones: 'de Observaciones', sku: 'es el mismo SKU' }
 
 function descargarCsv(nombre, filas) {
   const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -62,6 +65,11 @@ export default function PreciosProveedorView({ onUnauthorized }) {
     })
     .catch((e) => setError(e.message))
 
+  const [confirmando, setConfirmando] = useState(null)
+  const esElMismo = (fila) => {
+    setConfirmando(fila.id)
+    apiFetch(`/precios-proveedor/${fila.id}/es-el-mismo`, { method: 'POST' }, onUnauthorized).then((res) => (res.ok ? cargar() : null)).catch(() => {}).finally(() => setConfirmando(null))
+  }
   const listo = (fila) => apiFetch(`/precios-proveedor/combos/${fila.id}/listo`, { method: 'POST' }, onUnauthorized)
     .then((res) => { if (!res.ok) throw new Error('No se pudo marcar el combo.'); return cargar() })
     .catch((e) => setError(e.message))
@@ -107,7 +115,7 @@ export default function PreciosProveedorView({ onUnauthorized }) {
           <div className="controls" style={{ padding: 0 }}>
             <div className="tabs">
               {PESTANIAS.map((t) => (
-                <button key={t.id} className={`tab ${pestania === t.id ? 'active' : ''}`} onClick={() => { setPestania(t.id); setLimite(100) }}>{t.texto} ({r[t.cuenta]})</button>
+                <button key={t.id} className={`tab ${pestania === t.id ? 'active' : ''}`} onClick={() => { setPestania(t.id); setLimite(100) }}>{t.texto} ({r[t.cuenta] ?? 0})</button>
               ))}
             </div>
             <input className="search-input" style={{ flex: '1 1 200px', maxWidth: 340 }} placeholder="Buscar producto o código…" aria-label="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -115,6 +123,7 @@ export default function PreciosProveedorView({ onUnauthorized }) {
           </div>
           {r.errores > 0 && <p className="mg-nota">{r.errores} productos no se pudieron consultar en Expoyer. Se reintentan en la próxima revisión.</p>}
           {pestania === 'combo_aumento' && <p className="mg-nota">Una pieza aumentó y el precio del combo no cambió desde entonces. Revisá el precio y tocá Listo, o cambialo en Contabilium y desaparece solo.</p>}
+          {pestania === 'dudoso' && <p className="mg-nota">El código cargado en Contabilium existe en Expoyer, pero el nombre no se parece o el precio salta demasiado. Compará los dos nombres: si es el mismo, tocá «Es el mismo»; si no, corregí el código en Contabilium. Mientras tanto no cuentan como precio viejo.</p>}
           {pestania === 'no_encontrado' && <p className="mg-nota">Expoyer no tiene estos códigos. La macro los deja con el precio viejo sin avisar. Suele faltar el código en Observaciones.</p>}
 
           <div className="hist-tabla-wrap">
@@ -138,27 +147,29 @@ export default function PreciosProveedorView({ onUnauthorized }) {
                 </>
               ) : (
                 <>
-                  <thead><tr><th>Producto</th><th>Proveedor</th><th className="num">En Contabilium</th>{pestania === 'viejo' && <><th className="num">Corresponde</th><th className="num">Diferencia</th></>}</tr></thead>
+                  <thead><tr><th>Producto</th><th>Proveedor</th><th className="num">En Contabilium</th>{pestania === 'dudoso' && <th>En Expoyer</th>}{pestania !== 'no_encontrado' && <><th className="num">{pestania === 'dudoso' ? 'Correspondería' : 'Corresponde'}</th><th className="num">Diferencia</th></>}{pestania === 'dudoso' && <th />}</tr></thead>
                   <tbody>
                     {visibles.map((f) => (
                       <tr key={f.id}>
-                        <td>{f.nombre}<div className="mg-sku mono">{f.sku}{f.codigo && f.codigo.replace(/-/g, '') !== f.sku.replace(/-/g, '') ? ` · Expoyer ${f.codigo}` : ''}</div></td>
+                        <td>{f.nombre}<div className="mg-sku mono">{f.sku}</div>{pestania === 'viejo' && f.codigo && <div className="mg-sku">En Expoyer: {f.descripcion_proveedor || 'sin nombre'} · <span className="mono">{f.codigo}</span>{f.codigo_origen && ` (${ORIGEN[f.codigo_origen]})`}</div>}</td>
                         <td>{NOMBRE_CORTO[f.proveedor] || f.proveedor}</td>
                         <td className="num">{plata(f.precio_actual)}</td>
-                        {pestania === 'viejo' && (
+                        {pestania === 'dudoso' && <td>{f.descripcion_proveedor || 'Sin nombre'}<div className="mg-sku"><span className="mono">{f.codigo}</span>{f.codigo_origen && `, ${ORIGEN[f.codigo_origen]}`}</div></td>}
+                        {pestania !== 'no_encontrado' && (
                           <>
                             <td className="num" style={{ fontWeight: 700 }}>{plata(f.precio_nuevo)}</td>
                             <td className="num" style={{ fontWeight: 700, color: f.dif_pct > 0 ? 'var(--alerta)' : 'var(--ok)' }}>
-                              {pct(f.dif_pct)}{Math.abs(f.dif_pct ?? 0) >= CAMBIO_GRANDE && <div className="mg-sku">revisar a mano</div>}
+                              {pct(f.dif_pct)}{pestania === 'viejo' && Math.abs(f.dif_pct ?? 0) >= CAMBIO_GRANDE && <div className="mg-sku">revisar a mano</div>}
                             </td>
                           </>
                         )}
+                        {pestania === 'dudoso' && <td><button className="sort-btn" disabled={confirmando === f.id} onClick={() => esElMismo(f)}>Es el mismo</button></td>}
                       </tr>
                     ))}
                   </tbody>
                 </>
               )}
-              {filas.length === 0 && <tbody><tr><td colSpan={5} style={{ color: 'var(--gray-muted)' }}>{q ? 'Nada coincide con la búsqueda.' : 'No hay nada para revisar.'}</td></tr></tbody>}
+              {filas.length === 0 && <tbody><tr><td colSpan={7} style={{ color: 'var(--gray-muted)' }}>{q ? 'Nada coincide con la búsqueda.' : 'No hay nada para revisar.'}</td></tr></tbody>}
             </table>
           </div>
           {filas.length > limite && <button className="sort-btn mg-mas" onClick={() => setLimite(limite + 200)}>Ver más ({filas.length - limite} restantes)</button>}
