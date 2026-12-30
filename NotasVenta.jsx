@@ -109,7 +109,7 @@ function EditorNota({ nota, onCerrar, onCambio, onVendido, onUnauthorized }) {
 const pareceCodigo = (t) => /^(?=.*\d)[\w./-]{3,30}$/.test(t.trim())
 
 // Después de vender: cuánto pedir de cada cosa y a quién
-export function PreguntaPedidos({ vendido, aviso: exito, onCerrar, onUnauthorized }) {
+export function PreguntaPedidos({ vendido, suelto = false, aviso: exito, onCerrar, onUnauthorized }) {
   const [filas, setFilas] = useState(null)
   const [proveedores, setProveedores] = useState([])
   const [aviso, setAviso] = useState(null)
@@ -134,14 +134,14 @@ export function PreguntaPedidos({ vendido, aviso: exito, onCerrar, onUnauthorize
     setEnviando(true)
     try {
       await pedir('/mostrador/pedidos', enviar(elegidas.map((f) => ({ sku: f.sku, codigo: f.codigo.trim(), descripcion: f.descripcion, proveedor: f.proveedor.trim(), cantidad: parseInt(f.cantidad, 10), destino: f.destino.trim() }))), onUnauthorized)
-      onCerrar()
+      onCerrar(true)
     } catch (e) {
       setError(e.message)
       setEnviando(false)
     }
   }
   return (
-    <Pantalla titulo="¿Qué hay que pedir?" detalle="Marcá lo que hay que reponer. Se anota en la planilla de pedidos, en la hoja de cada proveedor." onVolver={onCerrar} volver="No pedir nada" bloqueada={enviando} aviso={exito} resumen={
+    <Pantalla titulo="¿Qué hay que pedir?" detalle="Marcá lo que hay que reponer. Se anota en la planilla de pedidos, en la hoja de cada proveedor." onVolver={() => onCerrar(false)} volver={suelto ? 'Volver' : 'No pedir nada'} bloqueada={enviando} aviso={exito} resumen={
       <>
         <h3>Se va a anotar</h3>
         {elegidas.length === 0 ? <p className="mg-nota">Nada marcado.</p> : (
@@ -155,7 +155,7 @@ export function PreguntaPedidos({ vendido, aviso: exito, onCerrar, onUnauthorize
       {aviso && <div className="mg-aviso">{aviso}</div>}
       {filas?.map((f, i) => (
         <section key={i} className={`mp-paso ${f.pedir ? '' : 'apagado'}`}>
-          <label className="mp-pedido-titulo"><input type="checkbox" checked={f.pedir} onChange={(e) => cambiar(i, 'pedir', e.target.checked)} /><span><strong>{f.descripcion}</strong><small>Vendiste {f.vendidas}</small></span></label>
+          <label className="mp-pedido-titulo"><input type="checkbox" checked={f.pedir} onChange={(e) => cambiar(i, 'pedir', e.target.checked)} /><span><strong>{f.descripcion}</strong><small>{suelto ? f.sku : `Vendiste ${f.vendidas}`}</small></span></label>
           {f.pedir && (
             <div className="mp-pedido">
               <label className="mp-campo">Cuántos pedir<input className="search-input" inputMode="numeric" aria-label={`Cantidad de ${f.descripcion}`} value={f.cantidad} onChange={(e) => cambiar(i, 'cantidad', e.target.value.replace(/\D/g, ''))} /></label>

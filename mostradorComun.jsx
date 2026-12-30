@@ -16,7 +16,7 @@ export async function pedir(ruta, opciones, onUnauthorized) {
 export const enviar = (cuerpo) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo || {}) })
 
 // Escáner en vivo con la cámara (Chrome en Android). onCodigo recibe lo que dice el código de barras o el QR.
-function Escaner({ onCodigo, onCerrar }) {
+export function Escaner({ onCodigo, onCerrar }) {
   const video = useRef(null)
   const [error, setError] = useState(null)
   useEffect(() => {
@@ -53,7 +53,7 @@ function Escaner({ onCodigo, onCerrar }) {
     </div>
   )
 }
-const HAY_ESCANER = 'BarcodeDetector' in window && !!navigator.mediaDevices
+export const HAY_ESCANER = 'BarcodeDetector' in window && !!navigator.mediaDevices
 
 export function Buscador({ onElegir, onManual, falta, onUnauthorized }) {
   const [q, setQ] = useState('')

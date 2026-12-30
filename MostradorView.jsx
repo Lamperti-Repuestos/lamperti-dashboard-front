@@ -239,7 +239,7 @@ function EditorFactura({ cobro, config, emite, notas, notaInicial, onCerrar, onF
 }
 
 // Vista previa de la factura (el PDF de Contabilium), para imprimirla o descargarla
-function VerFactura({ cobro, onCerrar, onUnauthorized }) {
+export function VerFactura({ cobro, onCerrar, onUnauthorized }) {
   const [pdf, setPdf] = useState(null) // { bytes, url }
   const [error, setError] = useState(null)
   const [intento, setIntento] = useState(0)
@@ -250,7 +250,7 @@ function VerFactura({ cobro, onCerrar, onUnauthorized }) {
     setError(null)
     ;(async () => {
       try {
-        const res = await apiFetch(`/facturacion/comprobantes/${cobro.id_comprobante}/pdf`, {}, onUnauthorized)
+        const res = await apiFetch(cobro.pdf_ruta || `/facturacion/comprobantes/${cobro.id_comprobante}/pdf`, {}, onUnauthorized)
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'No se pudo traer la factura.')
         const bytes = await res.arrayBuffer()
         if (!vigente) return
