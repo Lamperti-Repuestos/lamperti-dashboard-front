@@ -6,6 +6,7 @@ export const plata = (n) => (n == null ? '—' : new Intl.NumberFormat('es-AR', 
 export const plataCorta = (n) => (Math.abs(n) >= 1e6 ? `$ ${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(n / 1e6)} M` : plata(n))
 export const numero = (n) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(n)
 export const fechaCorta = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00` : iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '') : '')
+export const mesCorto = (m) => new Date(`${m}-15T12:00`).toLocaleDateString('es-AR', { month: 'short' }).replace('.', '')
 export const mismoSku = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase()
 
 // Abre la ficha de un SKU desde cualquier pantalla. En el clásico no hay ficha: vale null y las pantallas no muestran el botón.
@@ -78,4 +79,26 @@ export function useEscape(alCerrar) {
     document.addEventListener('keydown', t)
     return () => document.removeEventListener('keydown', t)
   }, [])
+}
+
+// El marco de todas las fichas: se abre encima de lo que se estaba haciendo (en el celular, desde abajo)
+export function Hoja({ titulo, pie, onCerrar, children }) {
+  const cerrar = useRef(null)
+  useEscape(onCerrar)
+  useEffect(() => {
+    const antes = document.activeElement
+    cerrar.current?.focus()
+    const previo = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previo; antes?.focus?.() }
+  }, [])
+  return (
+    <div className="fp-fondo" onClick={onCerrar}>
+      <section className="fp" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        <header className="fp-cabeza"><strong>{titulo}</strong><button ref={cerrar} type="button" className="fp-cerrar" aria-label="Cerrar la ficha" onClick={onCerrar}>✕</button></header>
+        <div className="fp-cuerpo">{children}</div>
+        {pie && <footer className="fp-pie">{pie}</footer>}
+      </section>
+    </div>
+  )
 }

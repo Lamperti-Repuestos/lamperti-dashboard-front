@@ -1,6 +1,7 @@
-import { Component, useEffect, useState } from 'react'
+import { Component, useCallback, useEffect, useState } from 'react'
 import BuscadorGeneral from './BuscadorGeneral.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
+import FichaCliente from './FichaCliente.jsx'
 import FichaProducto from './FichaProducto.jsx'
 import { VerFactura } from './MostradorView.jsx'
 import { PreguntaPedidos } from './NotasVenta.jsx'
@@ -27,7 +28,12 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
   const actual = ENTRADA_DE[view]
   const [abiertos, setAbiertos] = useState(() => (actual ? [actual.grupo.id] : ['despachar']))
   const [menu, setMenu] = useState(false) // celular: menú desplegado
-  const [ficha, setFicha] = useState(null) // SKU de la ficha abierta
+  const [fichas, setFichas] = useState([]) // las abiertas, una sobre otra: de un cliente se pasa a un producto y al cerrar se vuelve al cliente
+  const ficha = fichas[fichas.length - 1]
+  const abrirFicha = (tipo) => (clave) => setFichas((f) => [...f, { tipo, clave }])
+  const abrirProducto = useCallback(abrirFicha('producto'), [])
+  const abrirCliente = useCallback(abrirFicha('cliente'), [])
+  const cerrarFicha = () => setFichas((f) => f.slice(0, -1))
   const [pedido, setPedido] = useState(null) // producto que se está por pedir al proveedor
   const [factura, setFactura] = useState(null)
   const [confirmacion, setConfirmacion] = useState(null)
@@ -55,7 +61,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
     document.addEventListener('keydown', tecla)
     return () => document.removeEventListener('keydown', tecla)
   }, [menu])
-  const ir = (vista, busqueda = null) => { setMenu(false); setFicha(null); onIr(vista, busqueda) }
+  const ir = (vista, busqueda = null) => { setMenu(false); setFichas([]); onIr(vista, busqueda) }
   const pestañas = actual?.entrada.vistas.length > 1 ? actual.entrada.vistas : null
 
   return (
@@ -92,7 +98,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
       </aside>
 
       <header className="mn-arriba">
-        <BuscadorGeneral version={version} onIr={ir} onFicha={setFicha} onPedir={setPedido} onVerFactura={setFactura} onAviso={avisar} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />
+        <BuscadorGeneral version={version} onIr={ir} onFicha={abrirProducto} onFichaCliente={abrirCliente} onPedir={setPedido} onVerFactura={setFactura} onAviso={avisar} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />
         {ARRIBA.map(([id, nombre, icono]) => (
           <button key={id} type="button" className={`sort-btn mn-acceso ${view === id ? 'active-outline' : ''}`} aria-label={nombre} aria-current={view === id ? 'page' : undefined} onClick={() => ir(id)}>{icono} <span>{nombre}</span></button>
         ))}
@@ -105,7 +111,7 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
             {pestañas.map(([id, nombre]) => <button key={id} type="button" className={view === id ? 'activo' : ''} aria-current={view === id ? 'page' : undefined} onClick={() => ir(id)}>{nombre}</button>)}
           </nav>
         )}
-        <AbrirFicha.Provider value={setFicha}><Protegida key={view}>{children}</Protegida></AbrirFicha.Provider>
+        <AbrirFicha.Provider value={abrirProducto}><Protegida key={view}>{children}</Protegida></AbrirFicha.Provider>
       </main>
 
       <nav className="mn-abajo" aria-label="Accesos rápidos">
@@ -115,7 +121,8 @@ export default function MarcoNuevo({ view, onIr, tema, onTema, onTutorial, onSal
         <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)}><span aria-hidden="true">☰</span>Menú</button>
       </nav>
 
-      {ficha && <FichaProducto sku={ficha} version={version} onAviso={avisar} onCerrar={() => setFicha(null)} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />}
+      {ficha?.tipo === 'cliente' && <FichaCliente key={ficha.clave} cliente={ficha.clave} onCerrar={cerrarFicha} onProducto={abrirProducto} onIr={ir} onVerFactura={setFactura} onUnauthorized={onUnauthorized} />}
+      {ficha?.tipo === 'producto' && <FichaProducto key={ficha.clave} sku={ficha.clave} version={version} onAviso={avisar} onCerrar={cerrarFicha} onIr={ir} onPedir={setPedido} onVerFactura={setFactura} setConfirmacion={setConfirmacion} onUnauthorized={onUnauthorized} />}
       {pedido && <PreguntaPedidos suelto vendido={[pedido]} onCerrar={(anotado) => { setPedido(null); if (anotado === true) avisar('Pedido anotado.') }} onUnauthorized={onUnauthorized} />}
       {factura && <VerFactura cobro={factura} onCerrar={() => setFactura(null)} onUnauthorized={onUnauthorized} />}
       {confirmacion && <ConfirmModal titulo={confirmacion.titulo} mensaje={confirmacion.mensaje} textoConfirmar={confirmacion.boton} onConfirmar={confirmar} onCancelar={() => setConfirmacion(null)} />}

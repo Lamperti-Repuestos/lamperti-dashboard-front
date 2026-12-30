@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { pesos } from './mostradorComun.jsx'
-import { Foto, fechaCorta, nombreDe, numero, pedirPausa, plata, useEscape, useFicha } from './fichaComun.jsx'
+import { Foto, Hoja, fechaCorta, mesCorto, nombreDe, numero, pedirPausa, plata, useFicha } from './fichaComun.jsx'
 
 const ESTADO_PUBLI = { active: 'activa', paused: 'pausada', closed: 'cerrada', under_review: 'en revisión' }
 
@@ -9,24 +8,17 @@ function Dato({ nombre, children }) { return <div className="fp-dato"><dt>{nombr
 // La ficha de un producto: se abre encima de lo que se estaba haciendo (en el celular, desde abajo)
 export default function FichaProducto({ sku, version, onAviso, onCerrar, onIr, onPedir, onVerFactura, setConfirmacion, onUnauthorized }) {
   const { datos: d, error, cargando } = useFicha(sku, onUnauthorized, version)
-  const cerrar = useRef(null)
-  useEscape(onCerrar)
-  useEffect(() => {
-    const antes = document.activeElement
-    cerrar.current?.focus()
-    const previo = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = previo; antes?.focus?.() }
-  }, [])
   const c = d?.concepto
   const pausa = d && pedirPausa({ ficha: d, setConfirmacion, onListo: onAviso, onUnauthorized })
   const activas = d?.publicaciones?.filter((p) => p.estado === 'active').length
   const tope = Math.max(1, ...(d?.facturado.por_mes || []).map((m) => m.unidades))
   return (
-    <div className="fp-fondo" onClick={onCerrar}>
-      <section className="fp" role="dialog" aria-modal="true" aria-label="Ficha de producto" onClick={(e) => e.stopPropagation()}>
-        <header className="fp-cabeza"><strong>Ficha de producto</strong><button ref={cerrar} type="button" className="fp-cerrar" aria-label="Cerrar la ficha" onClick={onCerrar}>✕</button></header>
-        <div className="fp-cuerpo">
+    <Hoja titulo="Ficha de producto" onCerrar={onCerrar} pie={d && (
+      <>
+        <button type="button" className="fp-principal" onClick={() => onPedir({ concepto: nombreDe(d), codigo: d.sku, cantidad: 1 })}>Pedir al proveedor</button>
+        {pausa && <button type="button" className="sort-btn" onClick={pausa.abrir}>{pausa.texto}</button>}
+      </>
+    )}>
           {cargando && <div className="loading-state">Juntando los datos…</div>}
           {error && <div className="error-state" role="alert">{error}</div>}
           {d && (
@@ -47,7 +39,7 @@ export default function FichaProducto({ sku, version, onAviso, onCerrar, onIr, o
               <h3>Unidades facturadas por mes</h3>
               <div className="fp-barras" role="img" aria-label={d.facturado.por_mes.map((m) => `${m.mes}: ${m.unidades}`).join(', ')}>
                 {d.facturado.por_mes.map((m, i, a) => (
-                  <div key={m.mes}><b>{m.unidades}</b><i className={i === a.length - 1 ? 'actual' : ''} style={{ height: `${Math.max(0, m.unidades) / tope * 64}px` }} /><span>{new Date(`${m.mes}-15T12:00`).toLocaleDateString('es-AR', { month: 'short' }).replace('.', '')}</span></div>
+                  <div key={m.mes}><b>{m.unidades}</b><i className={i === a.length - 1 ? 'actual' : ''} style={{ height: `${Math.max(0, m.unidades) / tope * 64}px` }} /><span>{mesCorto(m.mes)}</span></div>
                 ))}
               </div>
               <dl className="fp-lista">
@@ -66,14 +58,6 @@ export default function FichaProducto({ sku, version, onAviso, onCerrar, onIr, o
               ) : <p className="mg-nota">{d.publicaciones ? 'No está publicado en Mercado Libre.' : 'No se pudieron leer.'}</p>}
             </>
           )}
-        </div>
-        {d && (
-          <footer className="fp-pie">
-            <button type="button" className="fp-principal" onClick={() => onPedir({ concepto: nombreDe(d), codigo: d.sku, cantidad: 1 })}>Pedir al proveedor</button>
-            {pausa && <button type="button" className="sort-btn" onClick={pausa.abrir}>{pausa.texto}</button>}
-          </footer>
-        )}
-      </section>
-    </div>
+    </Hoja>
   )
 }

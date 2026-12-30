@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ALERTAS, FUENTES, evaluarAlertas } from './alertasResumen.js'
+import { Costumbre, rutaCliente } from './FichaCliente.jsx'
 import { buscarPantallas, normal } from './marco.js'
 import { Escaner, HAY_ESCANER, pedir, pesos } from './mostradorComun.jsx'
 import { Foto, fechaCorta, mismoSku, nombreDe, numero, pedirPausa, plata, plataCorta, traer, useDatos, useFicha } from './fichaComun.jsx'
@@ -11,7 +12,6 @@ const leerRecientes = () => { try { const r = JSON.parse(localStorage.getItem(RE
 function recordar(r) {
   try { localStorage.setItem(RECIENTES, JSON.stringify([r, ...leerRecientes().filter((x) => !(x.tipo === r.tipo && x.clave === r.clave))].slice(0, 5))) } catch { /* sin guardar */ }
 }
-const haceUnAnio = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('en-CA') }
 const hoy = () => new Date().toLocaleDateString('en-CA')
 
 function Baldosa({ titulo, valor, detalle, tono, onClick }) {
@@ -108,42 +108,35 @@ function TarjetaVenta({ numeroVenta, onIr, onVerProducto, onVerFactura, onUnauth
 }
 
 // ---------- Un cliente
-function TarjetaCliente({ cliente, onIr, onVerProducto, onVerFactura, onUnauthorized }) {
-  const { datos: d, error, cargando } = useDatos(`/facturacion/historico?cliente=${encodeURIComponent(cliente)}&desde=${haceUnAnio()}`, 60, onUnauthorized)
-  const nombre = /^[\d.\s-]+$/.test(cliente) ? d?.facturas[0]?.comprador || cliente : cliente
-  useEffect(() => { if (d?.facturas.length) recordar({ tipo: 'cliente', clave: cliente, titulo: nombre, sub: 'Cliente' }) }, [d])
-  if (cargando) return <p className="mn-aviso">Buscando sus facturas…</p>
+function TarjetaCliente({ cliente, onFichaCliente, onVerProducto, onVerFactura, onUnauthorized }) {
+  const { datos: d, error, cargando } = useDatos(rutaCliente(cliente), 60, onUnauthorized)
+  useEffect(() => { if (d?.facturas.length) recordar({ tipo: 'cliente', clave: cliente, titulo: d.nombre, sub: 'Cliente' }) }, [d])
+  if (cargando) return <p className="mn-aviso">Juntando sus compras…</p>
   if (error) return <div className="error-state">{error}</div>
-  const ventas = d.facturas.filter((f) => !f.es_nota_credito)
-  const lleva = new Map()
-  for (const f of ventas) for (const p of f.productos) {
-    const k = p.codigo || p.descripcion
-    if (!k) continue
-    const x = lleva.get(k) || { codigo: p.codigo, nombre: p.descripcion || p.codigo, n: 0 }
-    x.n += Number(p.cantidad) || 0
-    lleva.set(k, x)
-  }
-  const mas = [...lleva.values()].sort((a, b) => b.n - a.n).slice(0, 4)
-  const dias = ventas[0]?.fecha ? Math.max(0, Math.floor((Date.now() - new Date(ventas[0].fecha)) / 86400000)) : null
   return (
     <div className="bs-tarjetas">
       <div className="bs-tarjeta">
-        <h2>{nombre}</h2>
-        {ventas[0]?.nro_doc && <p className="bs-detalle">{ventas[0].tipo_doc} {ventas[0].nro_doc}</p>}
-        <div className="bs-tres">
-          <div><strong>{d.totales.facturas}</strong><span>facturas, 1 año</span></div>
-          <div><strong>{plataCorta(d.totales.total_facturado)}</strong><span>en el año</span></div>
-          <div><strong>{dias ?? '—'}</strong><span>días sin comprar</span></div>
-        </div>
+        <div className="fc-nombre"><h2>{d.nombre}</h2>{(d.documento || d.contacto?.nrodoc) && <span>{d.documento || d.contacto.nrodoc}</span>}</div>
+        {d.facturas.length === 0 ? <p className="bs-detalle">No tiene facturas en el último año.</p> : (
+          <>
+            <div className="bs-tres dos">
+              <div><strong>{plataCorta(d.total)}</strong><span>en el último año</span></div>
+              <div><strong>{d.facturas_cantidad}</strong><span>{d.facturas_cantidad === 1 ? 'factura' : 'facturas'}</span></div>
+            </div>
+            <Costumbre d={d} />
+          </>
+        )}
+        <div className="bs-botones"><button type="button" className="fp-principal" onClick={() => onFichaCliente(cliente)}>Abrir ficha</button></div>
       </div>
-      {mas.length > 0 && <><h3>Lo que más lleva</h3><div className="bs-chips">{mas.map((p) => <button key={p.codigo || p.nombre} type="button" disabled={!p.codigo} onClick={() => onVerProducto(p.codigo, p.nombre)}>{p.nombre} <span>× {numero(p.n)}</span></button>)}</div></>}
-      <h3>Últimas facturas</h3>
-      {d.facturas.length === 0 && <p className="mn-aviso">No tiene facturas en el último año.</p>}
-      <ul className="bs-facturas">{d.facturas.slice(0, 5).map((f) => (
-        <li key={f.id}><div><span className="mono">{f.es_nota_credito ? 'NC ' : ''}{f.tipo_fc?.slice(-1)} {f.numero_factura}</span><small>{fechaCorta(f.fecha)}</small></div><strong>{plata(f.total)}</strong>
+      {d.productos.length > 0 && <section><h3>Lo que más lleva</h3><ul className="fc-productos">{d.productos.slice(0, 3).map((p) => (
+        <li key={p.codigo || p.nombre}><button type="button" disabled={!p.codigo} onClick={() => onVerProducto(p.codigo, p.nombre)}>
+          <span><strong>{p.nombre}</strong><small>{numero(p.unidades)} {p.unidades === 1 ? 'unidad' : 'unidades'}</small></span>
+          <span className="fc-precio"><b>{plata(p.ultimo_precio)}</b><small>{fechaCorta(p.ultima)}</small></span>
+        </button></li>))}</ul></section>}
+      {d.facturas.length > 0 && <section><h3>Últimas facturas</h3><ul className="bs-facturas">{d.facturas.slice(0, 3).map((f) => (
+        <li key={f.id}><div><strong>{fechaCorta(f.fecha)}</strong><small>{f.es_nota_credito ? 'NC ' : ''}{f.tipo_fc?.slice(-1)} {f.numero_factura}</small></div><strong>{plata(f.total)}</strong>
           {f.pdf_ruta && <button type="button" className="sort-btn" aria-label={`Imprimir ${f.numero_factura}`} onClick={() => onVerFactura(f)}>🖨</button>}</li>
-      ))}</ul>
-      {d.facturas.length > 0 && <button type="button" className="fp-enlace" onClick={() => onIr('historicoproductos', cliente, 'cliente')}>Ver todo lo que compró</button>}
+      ))}</ul></section>}
     </div>
   )
 }
@@ -182,7 +175,7 @@ function Inicio({ onIr, onElegir, onEscanear, onHablar, escuchando, onUnauthoriz
 
 const SEGUIR = [['picking', 'Para separar'], ['publications', 'Publicaciones'], ['facturacionventas', 'Ventas de ML'], ['historicoproductos', 'Facturas, por producto', 'producto'], ['historicoproductos', 'Facturas, por cliente', 'cliente'], ['postventa', 'Reclamos']]
 
-export default function BuscadorGeneral({ version, onIr, onFicha, onPedir, onVerFactura, onAviso, setConfirmacion, onUnauthorized }) {
+export default function BuscadorGeneral({ version, onIr, onFicha, onFichaCliente, onPedir, onVerFactura, onAviso, setConfirmacion, onUnauthorized }) {
   const [q, setQ] = useState('')
   const [abierto, setAbierto] = useState(false)
   const [productos, setProductos] = useState(null)
@@ -266,6 +259,7 @@ export default function BuscadorGeneral({ version, onIr, onFicha, onPedir, onVer
       e.preventDefault()
       if (marcado >= 0) todas[marcado].elegir()
       else if (visto?.tipo === 'producto') { input.current.blur(); onFicha(visto.clave) }
+      else if (visto?.tipo === 'cliente') { input.current.blur(); onFichaCliente(visto.clave) }
       else if (visto) input.current.blur()
       else if (pantallas.length && normal(pantallas[0].nombre).includes(normal(texto))) ir(pantallas[0].id)
       else if (!buscando && todas.length) todas[0].elegir()
@@ -291,7 +285,7 @@ export default function BuscadorGeneral({ version, onIr, onFicha, onPedir, onVer
               </div>
               {visto.tipo === 'producto' && <TarjetaProducto key={visto.clave} base={visto.base} version={version} onFicha={onFicha} onPedir={onPedir} onAviso={onAviso} setConfirmacion={setConfirmacion} {...comun} />}
               {visto.tipo === 'venta' && <TarjetaVenta key={visto.clave} numeroVenta={visto.clave} {...comun} />}
-              {visto.tipo === 'cliente' && <TarjetaCliente key={visto.clave} cliente={visto.clave} {...comun} />}
+              {visto.tipo === 'cliente' && <TarjetaCliente key={visto.clave} cliente={visto.clave} onFichaCliente={onFichaCliente} {...comun} />}
             </div>
           )}
           {texto && !tocado && (
