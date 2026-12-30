@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { API_URL, getAuthHeader } from './api.js'
 import { enviar, pedir } from './mostradorComun.jsx'
 
 // Juegos escondidos (2.0). Viven en public/ y se bajan recién cuando se abren. Los fuentes de Lamper Street Fighter (se abre con «hecatombe») están en juegos/hecatombe.
@@ -20,6 +21,8 @@ export default function JuegosEscondidos({ onUnauthorized }) {
       const juego = marco.current?.contentWindow
       if (!juego || e.source !== juego || e.origin !== window.location.origin) return
       if (e.data === 'zarigueya:cerrar' || e.data === 'juego:cerrar') { setAbierto(null); return }
+      // Pelea entre dos máquinas: el juego abre su propia conexión con la sesión de acá
+      if (e.data?.tipo === 'juego:pedir-conexion') { juego.postMessage({ tipo: 'juego:conexion', url: API_URL, auth: getAuthHeader() }, window.location.origin); return }
       // La tabla de tiempos: el juego pide y acá se consulta, que es donde está la sesión
       if (e.data?.tipo !== 'zarigueya:pedir') return
       const { id, accion, datos } = e.data
