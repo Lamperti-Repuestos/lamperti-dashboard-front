@@ -2166,6 +2166,8 @@ button.fp-alerta { cursor: pointer; }
 .pf-numeros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .pf-numeros li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pf-numeros li > .cod .mono { font-weight: 600; font-size: 15px; }
+.pf-quees { font-size: 15px; }
+.pf-quees small { color: var(--gray-muted); font-size: 13px; }
 .pf-antes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 /* Código con botón de copiar */
 .cod { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; margin-right: 6px; }
@@ -2205,7 +2207,7 @@ label.pf-opcion-cab { cursor: pointer; }
 .pf-aplica { font-size: 15px; }
 .pf-aplica summary { cursor: pointer; padding: 6px 0; }
 .pf-aplica li { margin: 8px 0; }
-.pf-pieza-cab { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pf-pieza-cab { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .pf-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
 .pf-sugeridos { display: flex; flex-direction: column; gap: 14px; }
 .pf-sugeridos ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; border: 1px solid var(--gray-line); border-radius: 12px; }

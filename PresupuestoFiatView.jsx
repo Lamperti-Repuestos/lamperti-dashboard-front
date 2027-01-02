@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AbrirFicha, plata, useDatos } from './fichaComun.jsx'
 import Codigo from './Codigo.jsx'
-import LaminaFiat from './LaminaFiat.jsx'
+import LaminaFiat, { QueEs } from './LaminaFiat.jsx'
 import { buscarCodigos, esPatente } from './codigosFiat.js'
 import { enviar, pedir } from './mostradorComun.jsx'
 
@@ -93,7 +93,7 @@ function Pieza({ p, elegida, onElegir, stock, onLamina }) {
         <ul className="pf-numeros">
           {p.numeros.map((n) => (
             <li key={n.numero}>
-              <Codigo>{n.numero}</Codigo> {n.aplica}
+              <QueEs n={n} /> <Codigo>{n.numero}</Codigo>
               {n.anteriores.length > 0 && <span className="pf-antes">antes {n.anteriores.map((x) => <Codigo key={x}>{x}</Codigo>)}</span>}
             </li>
           ))}
