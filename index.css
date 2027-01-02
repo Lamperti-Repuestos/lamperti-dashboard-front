@@ -1917,6 +1917,7 @@ button.mp-opcion:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Miguelito 2.0: menú al costado, buscador arriba (el clásico no usa nada de esto) */
 .probar-nuevo { margin-top: 6px; min-height: 30px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--yellow); color: #1A2B6B; font: 700 13px 'Archivo', sans-serif; cursor: pointer; }
 :root[data-marco="nuevo"] #root { max-width: none; overflow-x: visible; }
+:root[data-marco="nuevo"] body { overflow-x: clip; } /* con "hidden" no anda position: sticky */
 .mn-lateral { position: fixed; top: 0; bottom: 0; left: 0; z-index: 820; width: 236px; display: flex; flex-direction: column; background: #1A2B6B; color: #fff; }
 .mn-marca { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 6px solid; border-image: repeating-linear-gradient(135deg, #FFE600 0 10px, #2E2E2E 10px 20px) 6; }
 .mn-marca img { width: 40px; height: 40px; }
@@ -2189,9 +2190,6 @@ label.pf-opcion-cab { cursor: pointer; }
 :root[data-theme="dark"] .pf-enlace { color: #9db2ee; }
 .pf-pie { display: flex; flex-wrap: wrap; gap: 12px; }
 .pf-pie:empty { display: none; }
-.pf-laminas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.pf-laminas button { border: 1px solid var(--gray-line); border-radius: 10px; background: #fff; color: #2E2E2E; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; font: inherit; font-size: 13px; }
-.pf-laminas img { width: 100%; height: 110px; object-fit: contain; }
 .pf-resumen { background: var(--card-bg); border: 1px solid var(--gray-line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
 .pf-renglon, .pf-total { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
 .pf-renglon small { display: block; margin-top: 4px; font-size: 13px; color: var(--gray-muted); }
@@ -2199,9 +2197,32 @@ label.pf-opcion-cab { cursor: pointer; }
 .pf-aplica { font-size: 15px; }
 .pf-aplica summary { cursor: pointer; padding: 6px 0; }
 .pf-aplica li { margin: 8px 0; }
+.pf-pieza-cab { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pf-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+.pf-sugeridos { display: flex; flex-direction: column; gap: 14px; }
+.pf-sugeridos ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; border: 1px solid var(--gray-line); border-radius: 12px; }
+.pf-sugeridos li + li { border-top: 1px solid var(--gray-line); }
+.pf-sugeridos button { width: 100%; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; text-align: left; padding: 16px 20px; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.pf-sugeridos button:hover, .pf-sugeridos button:focus-visible { background: var(--bg-activo); }
+.pf-sugeridos .mono { font-size: 17px; font-weight: 700; min-width: 112px; }
+.pl-fondo { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.65); display: flex; padding: 24px; overflow-y: auto; }
+.pl-caja { margin: auto; width: min(1000px, 100%); background: var(--card-bg); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.pl-caja p { margin: 0; }
+.pl-cab { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.pl-cab h3 { margin: 0; font-size: 22px; }
+.pl-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 28px; font-size: 15px; }
+.pl-lista li { display: flex; align-items: center; gap: 10px; }
+.pl-ref { background: #FFE600; color: #2E2E2E; border: 2px solid #D9230F; border-radius: 999px; min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.pl-dibujo { position: relative; background: #fff; border-radius: 10px; overflow: hidden; }
+.pl-dibujo img { display: block; width: 100%; height: auto; }
+.pl-dibujo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pl-marca { fill: rgba(255, 230, 0, 0.45); stroke: #D9230F; mix-blend-mode: multiply; transform-box: fill-box; transform-origin: center; animation: pl-latido 0.7s ease-in-out 4 alternate; }
+@keyframes pl-latido { from { transform: scale(1); } to { transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .pl-marca { animation: none; } }
+@media (max-width: 639px) { .pl-fondo { padding: 10px; } .pl-caja { padding: 18px; } }
 @media (min-width: 1100px) {
   .pf-cuerpo { grid-template-columns: minmax(0, 1fr) 360px; }
-  .pf-resumen { position: sticky; top: 24px; }
+  .pf-resumen { position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow-y: auto; }
 }
 @media (max-width: 639px) {
   .pf-entrada, .pf-pieza, .pf-resumen { padding: 20px; }

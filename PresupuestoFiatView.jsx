@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AbrirFicha, plata, useDatos } from './fichaComun.jsx'
-import ImageLightbox from './ImageLightbox.jsx'
+import LaminaFiat from './LaminaFiat.jsx'
+import { buscarCodigos, esPatente } from './codigosFiat.js'
 import { enviar, pedir } from './mostradorComun.jsx'
 
 // Presupuestos con el catálogo de Fiat, Expoyer y el stock del local. Solo lee: no pide ni carga nada en ningún lado.
@@ -18,11 +19,10 @@ function precioLocal(o, stock) {
 }
 const pausa = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
 
-// Qué se elige solo. Nunca algo sin stock, dudoso o incompleto: en ese caso queda sin elegir y lo decide la persona.
-function elegir(pieza, modo, stock) {
-  const buenas = pieza.opciones.map((o, i) => [o, i]).filter(([o]) => segura(o, stock))
-  const original = modo === 'original' && buenas.find(([o]) => o.original)
-  return (original || buenas[0])?.[1] ?? null
+// Qué se elige solo para el total: la más barata que esté completa, con stock y sea segura. Si no hay, lo decide la persona.
+function elegir(pieza, stock) {
+  const i = pieza.opciones.findIndex((o) => segura(o, stock))
+  return i < 0 ? null : i
 }
 
 function Stock({ item, stock }) {
@@ -53,7 +53,7 @@ function Opcion({ o, elegida, onElegir, stock, nombre }) {
       {o.dudoso && <p className="pf-aviso">El lado no coincide con lo que dicen las otras marcas. Mirá la pieza antes de venderla.</p>}
       {o.incompleta && !o.dudoso && <p className="pf-aviso">Solo un lado: falta el {o.falta}.</p>}
       {o.aviso && <p className="pf-aviso">{o.aviso}.</p>}
-      {!o.confirmado && <p className="pf-aviso">{o.otra_version ? 'La encontré solo por el nombre: puede ser de otra generación del mismo auto. Comparala antes de ofrecerla.' : 'La encontré por el nombre del auto, no por el número original. Confirmala.'}</p>}
+      {!o.confirmado && !o.otra_version && <p className="pf-aviso">La encontré por el nombre del auto, no por el número original. Confirmala.</p>}
       {o.items.map((i) => (
         <div key={i.codigo} className="pf-item">
           {i.imagen && <img src={i.imagen} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
@@ -72,14 +72,17 @@ function Opcion({ o, elegida, onElegir, stock, nombre }) {
   )
 }
 
-function Pieza({ p, elegida, onElegir, stock }) {
-  const [todas, setTodas] = useState(false)
-  const actual = elegida != null ? p.opciones[elegida] : null
-  const visibles = todas ? p.opciones.map((o, i) => [o, i]) : actual ? [[actual, elegida]] : p.opciones.slice(0, 3).map((o, i) => [o, i])
-  const hayMas = p.opciones.length > (actual ? 1 : 3)
+function Pieza({ p, elegida, onElegir, stock, onLamina }) {
+  const conIndice = p.opciones.map((o, i) => [o, i])
+  const seguras = conIndice.filter(([o]) => !o.otra_version)
+  const otras = conIndice.filter(([o]) => o.otra_version)
+  const pintar = ([o, i]) => <Opcion key={i} o={o} nombre={`pf-${p.id}`} elegida={i === elegida} onElegir={() => onElegir(i)} stock={stock} />
   return (
     <section className="pf-pieza" aria-label={p.nombre}>
-      <h3>{p.nombre}</h3>
+      <div className="pf-pieza-cab">
+        <h3>{p.nombre}</h3>
+        {p.numeros.length > 0 && <button type="button" className="sort-btn" onClick={() => onLamina(p)}>🔍 Ver en lámina</button>}
+      </div>
       {p.numeros.length > 0 && (
         <ul className="pf-numeros">
           {p.numeros.map((n) => (
@@ -91,12 +94,15 @@ function Pieza({ p, elegida, onElegir, stock }) {
         </ul>
       )}
       {!p.opciones.length && <p className="pf-nada">{p.numeros.length ? 'Fiat tiene el número, pero no lo encontré ni en Expoyer ni en el local.' : 'No la encontré en las láminas de este auto ni en Expoyer. Puede que no la lleve.'}</p>}
-      {p.opciones.length > 0 && !actual && <p className="pf-nada">No elegí ninguna: no encontré una segura, completa y con stock. Mirá las opciones.</p>}
-      {visibles.map(([o, i]) => <Opcion key={i} o={o} nombre={`pf-${p.id}`} elegida={i === elegida} onElegir={() => onElegir(i)} stock={stock} />)}
-      <div className="pf-pie">
-        {hayMas && <button type="button" className="sort-btn" onClick={() => setTodas(!todas)}>{todas ? 'Ver menos' : `Ver las ${p.opciones.length} opciones`}</button>}
-        {actual && <button type="button" className="sort-btn" onClick={() => onElegir(null)}>Sacar del presupuesto</button>}
-      </div>
+      {p.opciones.length > 0 && elegida == null && <p className="pf-nada">No está sumada en el total. Elegí una para sumarla.</p>}
+      {seguras.length > 0 && <div className="pf-opciones">{seguras.map(pintar)}</div>}
+      {otras.length > 0 && (
+        <>
+          <p className="pf-aviso"><strong>Ojo con {otras.length === 1 ? 'esta' : `estas ${otras.length}`}:</strong> aparecen solo por el nombre del auto y pueden ser de otra generación. Comparalas antes de ofrecerlas.</p>
+          <div className="pf-opciones">{otras.map(pintar)}</div>
+        </>
+      )}
+      {elegida != null && <div className="pf-pie"><button type="button" className="sort-btn" onClick={() => onElegir(null)}>Sacar del presupuesto</button></div>}
     </section>
   )
 }
@@ -124,21 +130,17 @@ function Presupuesto({ d, version, onUnauthorized }) {
   // Casi todas las versiones ya traen el nombre del auto: "CRONOS DRIVE 1.3"
   const auto = version.toUpperCase().includes(d.auto.toUpperCase()) ? version : `${d.auto} ${version}`.trim()
   const [elegidas, setElegidas] = useState({})
-  const [modo, setModo] = useState('barato')
-  const [lamina, setLamina] = useState(null)
+  const [enLamina, setEnLamina] = useState(null)
   const [copiado, setCopiado] = useState(null)
   const skus = useMemo(() => [...new Set(d.piezas.flatMap((p) => p.opciones.flatMap(skusDe)))], [d])
   const stock = useStock(skus, onUnauthorized)
   const tocado = useRef(false)
-  const aplicar = (m) => { tocado.current = false; setModo(m); setElegidas(Object.fromEntries(d.piezas.map((p) => [p.id, elegir(p, m, stock)]))) }
-  useEffect(() => { aplicar('barato') }, [d])
   // Cuando llega el stock del local puede haber algo mejor para elegir, pero no se pisa lo que la persona ya tocó
-  useEffect(() => { if (!tocado.current) aplicar(modo) }, [stock])
+  useEffect(() => { if (!tocado.current) setElegidas(Object.fromEntries(d.piezas.map((p) => [p.id, elegir(p, stock)]))) }, [stock])
 
   const renglones = d.piezas.map((p) => ({ p, o: p.opciones[elegidas[p.id]] })).filter((r) => r.o)
   const total = renglones.reduce((s, r) => s + r.o.total, 0)
   const faltan = d.piezas.filter((p) => !p.opciones[elegidas[p.id]])
-  const sinOriginal = modo === 'original' ? renglones.filter((r) => !r.o.original).length : 0
   const copiar = async () => {
     const texto = [`*Presupuesto ${auto}*`, 'Tren delantero', '',
       ...renglones.map(({ p, o }) => `• ${p.nombre} (${o.marca}${o.incompleta ? ', un solo lado' : ''}): ${plata(o.total)}`), '',
@@ -153,23 +155,9 @@ function Presupuesto({ d, version, onUnauthorized }) {
         <p>Tren delantero</p>
       </div>
       {d.expoyer_fallo > 0 && <p className="pf-alerta" role="alert">Expoyer no contestó {d.expoyer_fallo} de {d.expoyer_total} búsquedas. Puede faltar algo: probá de nuevo en un minuto.</p>}
-      <div className="pf-modos">
-        <button type="button" className={`sort-btn ${modo === 'barato' ? 'active-outline' : ''}`} onClick={() => aplicar('barato')}>Lo más barato con stock</button>
-        <button type="button" className={`sort-btn ${modo === 'original' ? 'active-outline' : ''}`} onClick={() => aplicar('original')}>Original</button>
-      </div>
-      {sinOriginal > 0 && <p className="pf-nota">{sinOriginal === 1 ? 'Una pieza no tiene' : `${sinOriginal} piezas no tienen`} original con stock: dejé la alternativa.</p>}
-
       <div className="pf-cuerpo">
         <div className="pf-piezas">
-          {d.piezas.map((p) => <Pieza key={p.id} p={p} elegida={elegidas[p.id] ?? null} onElegir={(i) => { tocado.current = true; setElegidas((e) => ({ ...e, [p.id]: i })) }} stock={stock} />)}
-          {d.laminas.length > 0 && (
-            <section className="pf-pieza">
-              <h3>Láminas de Fiat</h3>
-              <div className="pf-laminas">
-                {d.laminas.map((l) => <button key={l.codigo} type="button" onClick={() => setLamina(l.imagen)}><img src={l.imagen} alt="" loading="lazy" /><span>{l.codigo}</span></button>)}
-              </div>
-            </section>
-          )}
+          {d.piezas.map((p) => <Pieza key={p.id} p={p} elegida={elegidas[p.id] ?? null} onElegir={(i) => { tocado.current = true; setElegidas((e) => ({ ...e, [p.id]: i })) }} stock={stock} onLamina={setEnLamina} />)}
         </div>
         <aside className="pf-resumen">
           <h3>Presupuesto</h3>
@@ -181,7 +169,7 @@ function Presupuesto({ d, version, onUnauthorized }) {
           <p className="pf-nota">Precios y stock de Expoyer: consultados recién. Láminas de Fiat: leídas el {new Date(d.leido_en).toLocaleDateString('es-AR')}.</p>
         </aside>
       </div>
-      <ImageLightbox url={lamina} onClose={() => setLamina(null)} />
+      {enLamina && <LaminaFiat titulo={enLamina.nombre} numeros={enLamina.numeros} laminas={d.laminas} auto={d.id_auto} modelo={d.id_modelo} onCerrar={() => setEnLamina(null)} onUnauthorized={onUnauthorized} />}
     </>
   )
 }
@@ -228,6 +216,7 @@ function PorAuto({ onUnauthorized }) {
   const [auto, setAuto] = useState('')
   const [modelo, setModelo] = useState('')
   const { datos: vers, error: errorVers } = useDatos(auto ? `/presupuesto-fiat/versiones?auto=${auto}` : null, 3600, onUnauthorized)
+  const { datos: indice } = useDatos('/presupuesto-fiat/codigos', 3600, onUnauthorized)
   const [patente, setPatente] = useState('')
   const [encontrados, setEncontrados] = useState(null)
   const [buscando, setBuscando] = useState(false)
@@ -252,8 +241,13 @@ function PorAuto({ onUnauthorized }) {
     } catch (e) { if (mio === turno.current) setError(e.message) }
     if (mio === turno.current) setAvance(null)
   }
+  const usar = (x) => { setEncontrados(null); setPatente(''); setAuto(String(x.auto)); setModelo(String(x.modelo)); armar(x.auto, x.modelo, x.nombre) }
+  const { lista: parecidos, aproximado } = useMemo(() => buscarCodigos(indice?.versiones || [], patente), [indice, patente])
   const buscarPatente = async (e) => {
     e.preventDefault()
+    if (parecidos.length === 1 && !aproximado) { usar(parecidos[0]); return }
+    const entero = patente.replace(/[^A-Z0-9]/g, '')
+    if (!esPatente(patente) && entero.length < 17) return // el código parcial se elige de la lista
     setBuscando(true); setError(null); setEncontrados(null)
     try {
       const { encontrados: es } = await pedir('/presupuesto-fiat/patente', enviar({ texto: patente }), onUnauthorized)
@@ -262,15 +256,27 @@ function PorAuto({ onUnauthorized }) {
     } catch (er) { setError(er.message) }
     setBuscando(false)
   }
-  const usar = (x) => { setEncontrados(null); setAuto(String(x.auto)); setModelo(String(x.modelo)); armar(x.auto, x.modelo, x.nombre) }
 
   return (
     <>
       <div className="pf-entrada">
         <form className="pf-busqueda" onSubmit={buscarPatente}>
-          <label>Patente o chasis<input value={patente} onChange={(e) => setPatente(e.target.value.toUpperCase())} placeholder="AB123CD" autoComplete="off" /></label>
-          <button type="submit" className="pf-principal" disabled={!patente.trim() || buscando}>{buscando ? 'Buscando…' : 'Buscar'}</button>
+          <label>Código del chasis, chasis entero o patente<input value={patente} onChange={(e) => { setPatente(e.target.value.toUpperCase()); setEncontrados(null) }} placeholder="Por ejemplo 171, 19647, 359A3" autoComplete="off" autoFocus /></label>
+          {(esPatente(patente) || patente.replace(/[^A-Z0-9]/g, '').length >= 17) && <button type="submit" className="pf-principal" disabled={buscando}>{buscando ? 'Buscando…' : 'Buscar en Fiat'}</button>}
         </form>
+        {parecidos.length > 0 && (
+          <div className="pf-sugeridos">
+            {aproximado && <p className="pf-aviso">No hay un código igual en el catálogo. Estos son los que más se parecen.</p>}
+            <ul>
+              {parecidos.map((v) => (
+                <li key={`${v.auto}-${v.modelo}`}>
+                  <button type="button" onClick={() => usar(v)}><span className="mono">{v.codigo}</span><strong>{v.auto_nombre}</strong><span>{v.nombre}</span></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {patente.length > 2 && !parecidos.length && indice && !esPatente(patente) && patente.length < 17 && <p className="pf-nada">No hay ningún código de Fiat que empiece así.</p>}
         <p className="pf-o">o elegí el auto</p>
         <form className="pf-busqueda" onSubmit={(e) => { e.preventDefault(); armar(auto, modelo, vers.versiones.find((v) => String(v.id) === modelo)?.nombre || '') }}>
           <label>Auto
@@ -288,7 +294,7 @@ function PorAuto({ onUnauthorized }) {
           <button type="submit" className="pf-principal" disabled={!modelo || !!avance}>Armar tren delantero</button>
         </form>
       </div>
-      {encontrados && (encontrados.length === 0 ? <p className="pf-nada">Fiat no reconoce esa patente o chasis. Elegí el auto a mano.</p> : (
+      {encontrados && (encontrados.length === 0 ? <p className="pf-nada">Fiat no reconoce esa patente o chasis. Probá con el código del medio del chasis.</p> : (
         <div className="pf-modos">{encontrados.map((x) => <button key={`${x.auto}-${x.modelo}`} type="button" className="sort-btn" onClick={() => usar(x)}>{x.auto_nombre} {x.nombre}</button>)}</div>
       ))}
       {[error, errorLista, errorVers].filter(Boolean).slice(0, 1).map((e) => <p key={e} className="pf-alerta" role="alert">{e}</p>)}
