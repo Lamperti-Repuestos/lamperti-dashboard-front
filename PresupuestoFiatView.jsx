@@ -8,12 +8,19 @@ const STOCK = { hay: ['Hay en Expoyer', 'ok'], poco: ['Queda poco en Expoyer', '
 const LADO = { der: 'Derecho', izq: 'Izquierdo' }
 const skusDe = (o) => o.items.flatMap((i) => i.locales.map((l) => l.sku))
 const hayExpoyer = (o) => o.items.every((i) => i.stock === 'hay' || i.stock === 'poco')
-const segura = (o) => !o.dudoso && !o.incompleta && !o.aviso && hayExpoyer(o)
+const enLocal = (o, stock) => o.items.every((i) => i.locales.some((l) => stock[l.sku] >= i.cantidad))
+const segura = (o, stock) => !o.dudoso && !o.otra_version && !o.incompleta && !o.aviso && (hayExpoyer(o) || enLocal(o, stock))
+// Lo que sale en Contabilium, cuando está todo en el local y no es el mismo precio que Expoyer
+function precioLocal(o, stock) {
+  if (!enLocal(o, stock)) return null
+  const t = o.items.reduce((s, i) => s + (i.locales.find((l) => stock[l.sku] >= i.cantidad)?.precio ?? NaN) * i.cantidad, 0)
+  return Number.isFinite(t) && Math.abs(t - o.total) >= 1 ? t : null
+}
 const pausa = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
 
 // Qué se elige solo. Nunca algo sin stock, dudoso o incompleto: en ese caso queda sin elegir y lo decide la persona.
-function elegir(pieza, modo) {
-  const buenas = pieza.opciones.map((o, i) => [o, i]).filter(([o]) => segura(o))
+function elegir(pieza, modo, stock) {
+  const buenas = pieza.opciones.map((o, i) => [o, i]).filter(([o]) => segura(o, stock))
   const original = modo === 'original' && buenas.find(([o]) => o.original)
   return (original || buenas[0])?.[1] ?? null
 }
@@ -33,6 +40,7 @@ function Stock({ item, stock }) {
 
 function Opcion({ o, elegida, onElegir, stock, nombre }) {
   const abrirFicha = useContext(AbrirFicha)
+  const deAca = precioLocal(o, stock)
   return (
     <div className={`pf-opcion ${elegida ? 'elegida' : ''}`}>
       <label className="pf-opcion-cab">
@@ -41,10 +49,11 @@ function Opcion({ o, elegida, onElegir, stock, nombre }) {
         {o.original && <span className="pf-sello">Original</span>}
         <span className="pf-precio">{plata(o.total)}</span>
       </label>
+      {enLocal(o, stock) && <p className="pf-tengo">{deAca ? `Está en el local. En Contabilium figura a ${plata(deAca)}.` : 'Está en el local.'}</p>}
       {o.dudoso && <p className="pf-aviso">El lado no coincide con lo que dicen las otras marcas. Mirá la pieza antes de venderla.</p>}
       {o.incompleta && !o.dudoso && <p className="pf-aviso">Solo un lado: falta el {o.falta}.</p>}
       {o.aviso && <p className="pf-aviso">{o.aviso}.</p>}
-      {!o.confirmado && <p className="pf-aviso">La encontré por el nombre del auto, no por el número original. Confirmala.</p>}
+      {!o.confirmado && <p className="pf-aviso">{o.otra_version ? 'La encontré solo por el nombre: puede ser de otra generación del mismo auto. Comparala antes de ofrecerla.' : 'La encontré por el nombre del auto, no por el número original. Confirmala.'}</p>}
       {o.items.map((i) => (
         <div key={i.codigo} className="pf-item">
           {i.imagen && <img src={i.imagen} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
@@ -66,7 +75,8 @@ function Opcion({ o, elegida, onElegir, stock, nombre }) {
 function Pieza({ p, elegida, onElegir, stock }) {
   const [todas, setTodas] = useState(false)
   const actual = elegida != null ? p.opciones[elegida] : null
-  const visibles = todas || !actual ? p.opciones.map((o, i) => [o, i]) : [[actual, elegida]]
+  const visibles = todas ? p.opciones.map((o, i) => [o, i]) : actual ? [[actual, elegida]] : p.opciones.slice(0, 3).map((o, i) => [o, i])
+  const hayMas = p.opciones.length > (actual ? 1 : 3)
   return (
     <section className="pf-pieza" aria-label={p.nombre}>
       <h3>{p.nombre}</h3>
@@ -81,10 +91,10 @@ function Pieza({ p, elegida, onElegir, stock }) {
         </ul>
       )}
       {!p.opciones.length && <p className="pf-nada">{p.numeros.length ? 'Fiat tiene el número, pero no lo encontré ni en Expoyer ni en el local.' : 'No la encontré en las láminas de este auto ni en Expoyer. Puede que no la lleve.'}</p>}
-      {p.opciones.length > 0 && !actual && <p className="pf-nada">No elegí ninguna sola: no hay una completa y con stock. Mirá las opciones.</p>}
+      {p.opciones.length > 0 && !actual && <p className="pf-nada">No elegí ninguna: no encontré una segura, completa y con stock. Mirá las opciones.</p>}
       {visibles.map(([o, i]) => <Opcion key={i} o={o} nombre={`pf-${p.id}`} elegida={i === elegida} onElegir={() => onElegir(i)} stock={stock} />)}
       <div className="pf-pie">
-        {actual && p.opciones.length > 1 && <button type="button" className="sort-btn" onClick={() => setTodas(!todas)}>{todas ? 'Ver solo la elegida' : `Ver las ${p.opciones.length} opciones`}</button>}
+        {hayMas && <button type="button" className="sort-btn" onClick={() => setTodas(!todas)}>{todas ? 'Ver menos' : `Ver las ${p.opciones.length} opciones`}</button>}
         {actual && <button type="button" className="sort-btn" onClick={() => onElegir(null)}>Sacar del presupuesto</button>}
       </div>
     </section>
@@ -119,8 +129,11 @@ function Presupuesto({ d, version, onUnauthorized }) {
   const [copiado, setCopiado] = useState(null)
   const skus = useMemo(() => [...new Set(d.piezas.flatMap((p) => p.opciones.flatMap(skusDe)))], [d])
   const stock = useStock(skus, onUnauthorized)
-  const aplicar = (m) => { setModo(m); setElegidas(Object.fromEntries(d.piezas.map((p) => [p.id, elegir(p, m)]))) }
+  const tocado = useRef(false)
+  const aplicar = (m) => { tocado.current = false; setModo(m); setElegidas(Object.fromEntries(d.piezas.map((p) => [p.id, elegir(p, m, stock)]))) }
   useEffect(() => { aplicar('barato') }, [d])
+  // Cuando llega el stock del local puede haber algo mejor para elegir, pero no se pisa lo que la persona ya tocó
+  useEffect(() => { if (!tocado.current) aplicar(modo) }, [stock])
 
   const renglones = d.piezas.map((p) => ({ p, o: p.opciones[elegidas[p.id]] })).filter((r) => r.o)
   const total = renglones.reduce((s, r) => s + r.o.total, 0)
@@ -148,7 +161,7 @@ function Presupuesto({ d, version, onUnauthorized }) {
 
       <div className="pf-cuerpo">
         <div className="pf-piezas">
-          {d.piezas.map((p) => <Pieza key={p.id} p={p} elegida={elegidas[p.id] ?? null} onElegir={(i) => setElegidas((e) => ({ ...e, [p.id]: i }))} stock={stock} />)}
+          {d.piezas.map((p) => <Pieza key={p.id} p={p} elegida={elegidas[p.id] ?? null} onElegir={(i) => { tocado.current = true; setElegidas((e) => ({ ...e, [p.id]: i })) }} stock={stock} />)}
           {d.laminas.length > 0 && (
             <section className="pf-pieza">
               <h3>Láminas de Fiat</h3>

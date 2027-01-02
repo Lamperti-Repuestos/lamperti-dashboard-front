@@ -2173,6 +2173,7 @@ label.pf-opcion-cab { cursor: pointer; }
 .pf-precio { margin-left: auto; font-size: 20px; font-weight: 800; }
 .pf-sello { background: var(--bg-activo); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
 .pf-aviso { background: var(--bg-aviso); border-radius: var(--radius); padding: 10px 14px; font-size: 14px; line-height: 1.5; }
+.pf-tengo { background: var(--bg-activo); border-radius: var(--radius); padding: 10px 14px; font-size: 14px; font-weight: 600; line-height: 1.5; }
 .pf-item { display: flex; gap: 18px; align-items: flex-start; }
 .pf-item > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
 .pf-item > img { width: 76px; height: 76px; object-fit: contain; background: #fff; border-radius: 8px; flex: none; }
