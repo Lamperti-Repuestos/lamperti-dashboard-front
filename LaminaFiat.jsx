@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Codigo from './Codigo.jsx'
 import { useDatos } from './fichaComun.jsx'
 
 // El dibujo de Fiat con los números de una pieza resaltados. numeros: [{ numero, ref, lamina, aplica, fiat }]
@@ -26,7 +27,7 @@ export default function LaminaFiat({ titulo, numeros, laminas, auto, modelo, onC
         </div>
         {codigos.length > 1 && <div className="pf-modos">{codigos.map((c, i) => <button key={c} type="button" className={`sort-btn ${c === codigo ? 'active-outline' : ''}`} onClick={() => setCodigo(c)}>Lámina {i + 1}</button>)}</div>}
         <ul className="pl-lista">
-          {deAca.map((n) => <li key={n.numero}><span className="pl-ref">{n.ref}</span><span className="mono">{n.numero}</span> {n.aplica || n.fiat.toLowerCase()}</li>)}
+          {deAca.map((n) => <li key={n.numero}><span className="pl-ref">{n.ref}</span><Codigo>{n.numero}</Codigo> {n.aplica || n.fiat.toLowerCase()}</li>)}
         </ul>
         <div className="pl-dibujo">
           <img src={lamina.imagen} alt={`Despiece ${codigo}`} />
@@ -39,7 +40,7 @@ export default function LaminaFiat({ titulo, numeros, laminas, auto, modelo, onC
           )}
         </div>
         {cargando && <p className="pf-nota" role="status">Ubicando el número en el dibujo. La primera vez tarda unos segundos…</p>}
-        {(error || (datos && !marcas.length)) && <p className="pf-aviso">No pude marcarlo. Buscá el número {[...refs].join(' o ')} en el dibujo.</p>}
+        {(error || (datos && !marcas.length)) && <p className="pf-aviso">No pude marcarlo. Buscá el número {[...refs].join(' o ')} en el dibujo.{error && ` (${error})`}</p>}
       </div>
     </div>
   )

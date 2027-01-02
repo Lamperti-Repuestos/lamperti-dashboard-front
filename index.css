@@ -2164,7 +2164,15 @@ button.fp-alerta { cursor: pointer; }
 .pf-pieza { background: var(--card-bg); border: 1px solid var(--gray-line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
 .pf-pieza h3, .pf-resumen h3 { margin: 0; font-size: 19px; }
 .pf-numeros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.pf-numeros .mono { font-weight: 600; font-size: 15px; }
+.pf-numeros li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pf-numeros li > .cod .mono { font-weight: 600; font-size: 15px; }
+.pf-antes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* Código con botón de copiar */
+.cod { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; margin-right: 6px; }
+.cod button { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 8px; border: 1px solid var(--gray-line); border-radius: 8px; background: var(--card-bg); color: var(--gray-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cod button:hover { border-color: var(--info); color: var(--charcoal); }
+.cod button.copiado { background: var(--ok); border-color: var(--ok); color: #fff; }
+.pf-sku { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; }
 .pf-nada { font-size: 15px; line-height: 1.5; color: var(--gray-muted); }
 .pf-opcion { border: 1px solid var(--gray-line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .pf-opcion.elegida { border-color: var(--info); box-shadow: inset 0 0 0 1px var(--info); }

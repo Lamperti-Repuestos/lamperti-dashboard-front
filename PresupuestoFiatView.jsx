@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AbrirFicha, plata, useDatos } from './fichaComun.jsx'
+import Codigo from './Codigo.jsx'
 import LaminaFiat from './LaminaFiat.jsx'
 import { buscarCodigos, esPatente } from './codigosFiat.js'
 import { enviar, pedir } from './mostradorComun.jsx'
@@ -60,11 +61,16 @@ function Opcion({ o, elegida, onElegir, stock, nombre }) {
           <div>
             <p className="pf-item-nombre">{i.descripcion}</p>
             <p className="pf-item-dato">
-              <span className="mono">{i.codigo}</span>{i.lado && ` · ${LADO[i.lado]}`} · {i.cantidad > 1 ? `${i.cantidad} × ${plata(i.precio)}` : plata(i.precio)}
+              <Codigo>{i.codigo}</Codigo>{i.lado && ` · ${LADO[i.lado]}`} · {i.cantidad > 1 ? `${i.cantidad} × ${plata(i.precio)}` : plata(i.precio)}
               {i.por_paquete > 1 && ` · Expoyer lo vende de a ${i.por_paquete}`}
             </p>
             <Stock item={i} stock={stock} />
-            {abrirFicha && i.locales.map((l) => <button key={l.sku} type="button" className="pf-enlace" onClick={() => abrirFicha(l.sku)}>Ver ficha de {l.sku}</button>)}
+            {i.locales.map((l) => (
+              <div key={l.sku} className="pf-sku">
+                {l.sku !== i.codigo && <>SKU del local <Codigo>{l.sku}</Codigo></>}
+                {abrirFicha && <button type="button" className="pf-enlace" onClick={() => abrirFicha(l.sku)}>Ver ficha</button>}
+              </div>
+            ))}
           </div>
         </div>
       ))}
@@ -87,8 +93,8 @@ function Pieza({ p, elegida, onElegir, stock, onLamina }) {
         <ul className="pf-numeros">
           {p.numeros.map((n) => (
             <li key={n.numero}>
-              <span className="mono">{n.numero}</span> {n.aplica}
-              {n.anteriores.length > 0 && <span className="pf-antes"> antes {n.anteriores.join(', ')}</span>}
+              <Codigo>{n.numero}</Codigo> {n.aplica}
+              {n.anteriores.length > 0 && <span className="pf-antes">antes {n.anteriores.map((x) => <Codigo key={x}>{x}</Codigo>)}</span>}
             </li>
           ))}
         </ul>
@@ -190,9 +196,9 @@ function PorNumero({ onUnauthorized }) {
       {error && <p className="pf-alerta" role="alert">{error}</p>}
       {d && (
         <section className="pf-pieza">
-          <h3>{d.fiat.descripcion || 'Sin datos en el catálogo de Fiat'} <span className="mono">{d.numero}</span></h3>
+          <h3>{d.fiat.descripcion || 'Sin datos en el catálogo de Fiat'} <Codigo>{d.numero}</Codigo></h3>
           {d.avisos.map((a) => <p key={a} className="pf-aviso">{a}</p>)}
-          {d.numeros.length > 1 && <p className="pf-item-dato">Busqué con todos sus números: <span className="mono">{d.numeros.join(', ')}</span></p>}
+          {d.numeros.length > 1 && <p className="pf-item-dato">Busqué con todos sus números: {d.numeros.map((x) => <Codigo key={x}>{x}</Codigo>)}</p>}
           {d.fiat.precio && <p className="pf-item-dato">Precio en el catálogo de Fiat: {plata(d.fiat.precio)}</p>}
           {!productos.length && <p className="pf-nada">No lo encontré ni en Expoyer ni en el local.</p>}
           {productos.map((p) => (
@@ -200,7 +206,7 @@ function PorNumero({ onUnauthorized }) {
               <div className="pf-opcion-cab"><strong>{p.marca}</strong>{p.original && <span className="pf-sello">Original</span>}<span className="pf-precio">{plata(p.precio)}</span></div>
               <div className="pf-item">
                 {p.imagen && <img src={p.imagen} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
-                <div><p className="pf-item-nombre">{p.descripcion}</p><p className="pf-item-dato"><span className="mono">{p.codigo}</span>{p.por_paquete > 1 && ` · Expoyer lo vende de a ${p.por_paquete}`}</p><Stock item={p} stock={stock} /></div>
+                <div><p className="pf-item-nombre">{p.descripcion}</p><p className="pf-item-dato"><Codigo>{p.codigo}</Codigo>{p.por_paquete > 1 && ` · Expoyer lo vende de a ${p.por_paquete}`}</p><Stock item={p} stock={stock} /></div>
               </div>
             </div>
           ))}
