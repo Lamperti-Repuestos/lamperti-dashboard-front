@@ -141,6 +141,8 @@ function Presupuesto({ d, version, onUnauthorized }) {
   const skus = useMemo(() => [...new Set(d.piezas.flatMap((p) => p.opciones.flatMap(skusDe)))], [d])
   const stock = useStock(skus, onUnauthorized)
   const tocado = useRef(false)
+  // Los dibujos se bajan de entrada, para que la lámina abra en el momento
+  useEffect(() => { d.laminas.forEach((l) => { new Image().src = l.imagen }) }, [d])
   // Cuando llega el stock del local puede haber algo mejor para elegir, pero no se pisa lo que la persona ya tocó
   useEffect(() => { if (!tocado.current) setElegidas(Object.fromEntries(d.piezas.map((p) => [p.id, elegir(p, stock)]))) }, [stock])
 
@@ -175,7 +177,7 @@ function Presupuesto({ d, version, onUnauthorized }) {
           <p className="pf-nota">Precios y stock de Expoyer: consultados recién. Láminas de Fiat: leídas el {new Date(d.leido_en).toLocaleDateString('es-AR')}.</p>
         </aside>
       </div>
-      {enLamina && <LaminaFiat titulo={enLamina.nombre} numeros={enLamina.numeros} laminas={d.laminas} auto={d.id_auto} modelo={d.id_modelo} onCerrar={() => setEnLamina(null)} onUnauthorized={onUnauthorized} />}
+      {enLamina && <LaminaFiat titulo={enLamina.nombre} numeros={enLamina.numeros} laminas={d.laminas} onCerrar={() => setEnLamina(null)} />}
     </>
   )
 }
