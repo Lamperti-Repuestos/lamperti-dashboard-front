@@ -4,6 +4,7 @@ export const MENU = [
   { id: 'hoy', nombre: 'Hoy', icono: '🏠', entradas: [{ nombre: 'Hoy', vistas: [['resumen', 'Resumen']] }] },
   { id: 'vender', nombre: 'Vender', icono: '🛒', entradas: [
     { nombre: 'Mostrador', vistas: [['mostrador', 'Ventas de mostrador']] },
+    { nombre: 'Presupuestos Fiat', vistas: [['presupuestofiat', 'Presupuestos Fiat']] },
     { nombre: 'Publicaciones', vistas: [['publications', 'Todas'], ['experiencia', 'Problemas de experiencia']] },
     { nombre: 'Publicar', vistas: [['altarapida', 'Alta rápida (celular)'], ['publicador', 'Publicador masivo']] },
   ] },
@@ -38,6 +39,7 @@ export const ARRIBA = [['notas', 'Notas', '📌'], ['subagente', 'Asistente', '�
 // Otras palabras con las que alguien puede buscar una pantalla
 const SINONIMOS = {
   resumen: 'hoy inicio objetivo ticket alertas', mostrador: 'posnet clover tarjeta cobro facturar notita nueva venta',
+  presupuestofiat: 'catalogo fiat tren delantero patente chasis cotizar numero original',
   publications: 'publicacion pausar activar mercado libre', experiencia: 'reputacion problemas', altarapida: 'publicar foto celular',
   publicador: 'publicar masivo expoyer', picking: 'separar picking faltante preparar', control: 'embalar etiquetas imprimir',
   full: 'full deposito', pedidos: 'envio full', ventasfull: 'ventas full', logistica: 'cajas bolsas cinta insumos',

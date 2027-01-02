@@ -27,6 +27,7 @@ import SubagenteView from './SubagenteView.jsx'
 import PedidorView from './PedidorView.jsx'
 import FacturasEstadoView from './FacturasEstadoView.jsx'
 import ControlRemitosView from './ControlRemitosView.jsx'
+import PresupuestoFiatView from './PresupuestoFiatView.jsx'
 import FacturacionVentasView from './FacturacionVentasView.jsx'
 import HistoricoFacturasView from './HistoricoFacturasView.jsx'
 import HistoricoProductosView from './HistoricoProductosView.jsx'
@@ -36,7 +37,8 @@ import GagSancor, { gagSancorVigente } from './GagSancor.jsx'
 import { getAuthHeader, clearAuthHeader, apiFetch } from './api.js'
 import logo70 from './logo-70.webp'
 
-const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'preciosproveedor', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'mostrador', 'historicofacturas', 'historicoproductos', 'experiencia']
+const VIEWS = ['resumen', 'picking', 'publications', 'altarapida', 'publicador', 'precioadicional', 'preciosproveedor', 'stock', 'full', 'pedidos', 'control', 'cotejo', 'logistica', 'notas', 'devoluciones', 'postventa', 'metricas', 'publicidad', 'costos', 'margenes', 'ventasfull', 'subagente', 'pedidor', 'facturasestado', 'controlremitos', 'facturacionventas', 'mostrador', 'historicofacturas', 'historicoproductos', 'experiencia', 'presupuestofiat']
+const SOLO_NUEVO = ['presupuestofiat'] // pantallas que solo existen en Miguelito 2.0
 
 const GRUPOS = [
   {
@@ -112,7 +114,8 @@ export default function App() {
     const enlace = vistaDelEnlace()
     if (localStorage.getItem('dashboard_marco') === 'nuevo' && enlace) return enlace
     const guardada = localStorage.getItem('dashboard_view')
-    return VIEWS.includes(guardada) ? guardada : 'resumen'
+    const enClasico = localStorage.getItem('dashboard_marco') !== 'nuevo'
+    return VIEWS.includes(guardada) && !(enClasico && SOLO_NUEVO.includes(guardada)) ? guardada : 'resumen'
   })
   const [grupoAbierto, setGrupoAbierto] = useState(() => {
     // Lo guardado puede haber quedado desactualizado si una pantalla cambió de grupo del menú:
@@ -157,6 +160,7 @@ export default function App() {
   const cambiarMarco = (m) => {
     localStorage.setItem('dashboard_marco', m)
     if (m === 'clasico') window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    if (m === 'clasico' && SOLO_NUEVO.includes(view)) irA('resumen')
     setMarco(m)
     window.scrollTo(0, 0)
   }
@@ -287,6 +291,7 @@ export default function App() {
       {view === 'publicidad' && <PublicidadView onUnauthorized={handleUnauthorized} />}
       {view === 'costos' && <CostosView onUnauthorized={handleUnauthorized} />}
       {view === 'mostrador' && <MostradorView onUnauthorized={handleUnauthorized} />}
+      {view === 'presupuestofiat' && <PresupuestoFiatView onUnauthorized={handleUnauthorized} />}
       {view === 'margenes' && <MargenesView onUnauthorized={handleUnauthorized} />}
       {view === 'ventasfull' && <VentasFullView onUnauthorized={handleUnauthorized} />}
     </>

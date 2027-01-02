@@ -2141,3 +2141,69 @@ button.fp-alerta { cursor: pointer; }
   .mn-contenido.ancho { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .mn-lateral, .mn-arriba, .mn-contenido { transition: none; } }
+
+/* ---- Presupuestos Fiat (solo Miguelito 2.0) ---- */
+.pf { padding: 28px var(--pad) 80px; display: flex; flex-direction: column; gap: 28px; }
+.pf p { margin: 0; }
+.pf-modos { display: flex; flex-wrap: wrap; gap: 12px; }
+.pf-entrada { background: var(--card-bg); border: 1px solid var(--gray-line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 22px; }
+.pf-busqueda { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.pf-busqueda label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; flex: 1 1 220px; max-width: 420px; }
+.pf-busqueda input, .pf-busqueda select { font: inherit; font-size: 16px; font-weight: 500; padding: 12px 14px; width: 100%; border: 1px solid var(--gray-line); border-radius: var(--radius); background: var(--card-bg); color: var(--charcoal); }
+.pf-principal { font: inherit; font-size: 15px; font-weight: 700; padding: 13px 22px; border: 0; border-radius: var(--radius); background: var(--navy); color: #fff; cursor: pointer; }
+.pf-principal:disabled { opacity: 0.45; cursor: default; }
+.pf-o, .pf-nota, .pf-item-dato, .pf-antes { color: var(--gray-muted); font-size: 14px; line-height: 1.5; }
+.pf-alerta { background: var(--bg-faltante); border-radius: var(--radius); padding: 16px 20px; font-size: 15px; line-height: 1.5; }
+.pf-avance { display: flex; flex-direction: column; gap: 14px; font-size: 16px; }
+.pf-avance progress { width: 100%; max-width: 520px; height: 10px; accent-color: var(--navy); }
+.pf-titulo h2 { margin: 0 0 6px; font-size: 26px; }
+.pf-titulo p { font-size: 16px; color: var(--gray-muted); }
+.pf-cuerpo { display: grid; gap: 28px; align-items: start; }
+.pf-piezas { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.pf-pieza { background: var(--card-bg); border: 1px solid var(--gray-line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+.pf-pieza h3, .pf-resumen h3 { margin: 0; font-size: 19px; }
+.pf-numeros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.pf-numeros .mono { font-weight: 600; font-size: 15px; }
+.pf-nada { font-size: 15px; line-height: 1.5; color: var(--gray-muted); }
+.pf-opcion { border: 1px solid var(--gray-line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.pf-opcion.elegida { border-color: var(--info); box-shadow: inset 0 0 0 1px var(--info); }
+.pf-opcion-cab { display: flex; align-items: center; gap: 12px; font-size: 16px; flex-wrap: wrap; }
+label.pf-opcion-cab { cursor: pointer; }
+.pf-opcion-cab input { width: 20px; height: 20px; accent-color: var(--info); margin: 0; }
+.pf-precio { margin-left: auto; font-size: 20px; font-weight: 800; }
+.pf-sello { background: var(--bg-activo); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+.pf-aviso { background: var(--bg-aviso); border-radius: var(--radius); padding: 10px 14px; font-size: 14px; line-height: 1.5; }
+.pf-item { display: flex; gap: 18px; align-items: flex-start; }
+.pf-item > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
+.pf-item > img { width: 76px; height: 76px; object-fit: contain; background: #fff; border-radius: 8px; flex: none; }
+.pf-item-nombre { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.pf-stocks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-stock { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: var(--paused-bg); }
+.pf-stock.ok { background: var(--ok); color: #fff; }
+.pf-stock.poco { background: var(--bg-aviso); }
+.pf-stock.sin { background: var(--bg-faltante); }
+.pf-stock.local { background: var(--navy); color: #fff; }
+.pf-stock.nada { color: var(--gray-muted); }
+.pf-enlace { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--info); text-decoration: underline; cursor: pointer; }
+:root[data-theme="dark"] .pf-enlace { color: #9db2ee; }
+.pf-pie { display: flex; flex-wrap: wrap; gap: 12px; }
+.pf-pie:empty { display: none; }
+.pf-laminas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.pf-laminas button { border: 1px solid var(--gray-line); border-radius: 10px; background: #fff; color: #2E2E2E; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; font: inherit; font-size: 13px; }
+.pf-laminas img { width: 100%; height: 110px; object-fit: contain; }
+.pf-resumen { background: var(--card-bg); border: 1px solid var(--gray-line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+.pf-renglon, .pf-total { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+.pf-renglon small { display: block; margin-top: 4px; font-size: 13px; color: var(--gray-muted); }
+.pf-total { border-top: 1px solid var(--gray-line); padding-top: 18px; font-size: 21px; font-weight: 800; }
+.pf-aplica { font-size: 15px; }
+.pf-aplica summary { cursor: pointer; padding: 6px 0; }
+.pf-aplica li { margin: 8px 0; }
+@media (min-width: 1100px) {
+  .pf-cuerpo { grid-template-columns: minmax(0, 1fr) 360px; }
+  .pf-resumen { position: sticky; top: 24px; }
+}
+@media (max-width: 639px) {
+  .pf-entrada, .pf-pieza, .pf-resumen { padding: 20px; }
+  .pf-opcion { padding: 16px; }
+  .pf-busqueda .pf-principal { width: 100%; }
+}
